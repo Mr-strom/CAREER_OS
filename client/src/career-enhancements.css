@@ -37,3 +37,236 @@ a:focus-visible {
   align-items: center;
   gap: 4px;
 }
+
+/* Today Command Center Specifics */
+.today-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 0.85fr;
+  gap: 20px;
+}
+
+.focused-move-card {
+  background: linear-gradient(135deg, #16263e 0%, #203a5c 100%);
+  color: #f7f5ed;
+  border-radius: 22px;
+  padding: 28px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 16px 40px rgba(22, 38, 62, 0.18);
+  border: 1px solid rgba(220, 177, 89, 0.25);
+}
+
+.focused-move-card:before {
+  content: "";
+  position: absolute;
+  top: -70px;
+  right: -50px;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(220, 177, 89, 0.2) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.focused-move-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.focused-move-head span {
+  font-family: "DM Mono", monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #dcb159;
+}
+
+.focused-move-card h2 {
+  font-size: clamp(22px, 2.5vw, 32px);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  margin: 0 0 10px;
+  font-weight: 700;
+}
+
+.focused-move-card p {
+  color: #ccd7e6;
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 0 0 22px;
+  max-width: 540px;
+}
+
+.focused-move-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.timer-card {
+  background: #fffdf9;
+  border: 1px solid #e7e0d4;
+  border-radius: 20px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  box-shadow: 0 8px 30px rgba(37, 42, 51, 0.035);
+}
+
+.timer-clock {
+  font-family: "DM Mono", monospace;
+  font-size: clamp(38px, 4vw, 54px);
+  font-weight: 700;
+  color: #17263f;
+  letter-spacing: -0.03em;
+  margin: 14px 0 16px;
+}
+
+.timer-controls {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  justify-content: center;
+}
+
+.quick-capture-box {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: #fff;
+  border: 1px solid #ded6ca;
+  border-radius: 12px;
+  padding: 6px 8px;
+  margin-top: 14px;
+}
+
+.quick-capture-box input {
+  border: 0;
+  outline: none;
+  background: transparent;
+  flex: 1;
+  font-size: 13px;
+  padding: 4px 6px;
+}
+
+.not-today-btn {
+  border: 0;
+  background: #f1ede4;
+  color: #796644;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background 0.15s ease;
+}
+
+.not-today-btn:hover {
+  background: #e6dfd1;
+}
+
+/* Personalize Banner */
+.personalize-banner {
+  background: #fff8eb;
+  border: 1px solid #eed6a6;
+  border-radius: 18px;
+  padding: 18px 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.personalize-banner-content {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.personalize-banner-content h4 {
+  margin: 0 0 2px;
+  font-size: 14px;
+  color: #8c5d14;
+}
+
+.personalize-banner-content p {
+  margin: 0;
+  font-size: 12px;
+  color: #79643d;
+}
+
+/* Settings Views */
+.settings-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.settings-card {
+  background: #fffdf9;
+  border: 1px solid #e7e0d4;
+  border-radius: 20px;
+  padding: 24px;
+  display: grid;
+  gap: 16px;
+  box-shadow: 0 8px 30px rgba(37, 42, 51, 0.035);
+}
+
+.privacy-notice {
+  background: #f5f2eb;
+  border-left: 4px solid #c8963c;
+  border-radius: 0 10px 10px 0;
+  padding: 12px 16px;
+  font-size: 12px;
+  color: #5d6778;
+  line-height: 1.55;
+}
+
+.code-pill {
+  background: #ebe6dc;
+  color: #2b3a50;
+  font-family: "DM Mono", monospace;
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  display: inline-block;
+  word-break: break-all;
+}
+
+.status-badge-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.status-badge-live.online {
+  background: #e6f6ee;
+  color: #1b734e;
+}
+
+.status-badge-live.offline {
+  background: #fbeeed;
+  color: #a23838;
+}
+
+.status-badge-live.disabled {
+  background: #f0edf4;
+  color: #5c556b;
+}
+
+@media (max-width: 900px) {
+  .today-grid,
+  .settings-grid {
+    grid-template-columns: 1fr;
+  }
+}
