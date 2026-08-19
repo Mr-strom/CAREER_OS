@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1787158028191,
+      "tag": "0000_mixed_penance",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1787158563543,
+      "tag": "0001_brainy_surge",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1787159253027,
+      "tag": "0002_goofy_lockheed",
+      "breakpoints": true
+    }
+  ]
+}

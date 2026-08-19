@@ -1,0 +1,22 @@
+# Project TODO
+
+- [x] Define private CareerOS domain models for profile, roadmap milestones, linked tasks, calendar dates, job applications, achievements, documents, AI drafts, and resume versions.
+- [x] Add secure database schema and user-scoped backend procedures for all CareerOS records.
+- [x] Build the persistent premium dashboard shell with responsive sidebar navigation and career-progress overview.
+- [x] Build editable visual roadmap milestones with progress checklist tracking.
+- [x] Build a task manager linked to roadmap milestones with due dates, priority, status, and completion updates.
+- [x] Build a unified interactive calendar for tasks, milestones, and application deadlines.
+- [x] Build a kanban application pipeline with Applied, Test, Interview, Offer, and Rejected states plus per-company notes.
+- [x] Build a personal profile and rich achievement workspace for hackathon wins, certificates, participation records, projects, skills, and supporting details.
+- [x] Add private document upload and storage for certificates, participation records, and resume assets.
+- [x] Integrate AI generation for reviewed company-specific emails, cover letters, achievement phrasing, and tailored resume content based only on stored profile and selected company and role.
+- [x] Build dynamic resume versions that can be tailored to a target company and role before user review and export.
+- [x] Generate and download polished PDF resumes directly from the resume builder.
+- [x] Implement a safe Gmail draft handoff that requires explicit user review and never sends email automatically.
+- [x] Add loading, empty, error, and confirmation states plus accessible keyboard interactions throughout the application.
+- [x] Write and run Vitest coverage for core data transformations, AI-prompt input construction, and resume export inputs.
+- [x] Visually verify desktop and mobile-responsive layouts, fix issues, and save a completion checkpoint.
+- [x] Add a dedicated reviewed AI achievement-phrasing workflow for target roles and companies.
+- [x] Add explicit confirmation for Gmail handoff and keyboard-accessible pipeline status controls with visible focus states.
+- [x] Add unit coverage for normalized resume-export input data.
+- [x] Re-run mobile visual verification after the quality improvements and save the final checkpoint.

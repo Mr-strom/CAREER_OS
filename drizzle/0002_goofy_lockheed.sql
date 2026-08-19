@@ -1,0 +1,1 @@
+ALTER TABLE `aiDrafts` MODIFY COLUMN `kind` enum('email','cover_letter','resume','achievement') NOT NULL;
