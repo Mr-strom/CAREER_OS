@@ -47,15 +47,21 @@ npm run build
 
 To compile the native Windows executable and installer:
 
+### Packaging Commands
 ```bash
-# Compile and build the native Windows installer (.msi / .exe)
+# Using npm scripts
+npm run tauri:build
+
+# Or using npx tauri directly
 npx tauri build
 ```
 
-### Installer Output Locations
-- **NSIS Setup Installer**: `src-tauri/target/release/bundle/nsis/CareerOS_1.0.0_x64-setup.exe`
-- **MSI Windows Installer**: `src-tauri/target/release/bundle/msi/CareerOS_1.0.0_x64_en-US.msi`
-- **Standalone Binary**: `src-tauri/target/release/careeros-desktop.exe`
+### Verified Installer Output Artifacts
+| Installer Type | Path | File Size |
+| :--- | :--- | :--- |
+| **NSIS Windows Setup (.exe)** | `src-tauri/target/release/bundle/nsis/CareerOS_1.0.0_x64-setup.exe` | **4.13 MB** (4,334,689 bytes) |
+| **Windows Installer Package (.msi)** | `src-tauri/target/release/bundle/msi/CareerOS_1.0.0_x64_en-US.msi` | **5.72 MB** (5,996,544 bytes) |
+| **Standalone Executable (.exe)** | `src-tauri/target/release/careeros-desktop.exe` | **15.83 MB** (16,602,112 bytes) |
 
 ---
 

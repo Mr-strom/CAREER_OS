@@ -3,7 +3,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -14,22 +13,18 @@ import {
 import { localRepository } from "@/lib/repository";
 import {
   Achievement,
-  AppSettings,
   CareerAsset,
-  CareerProfile,
   CareerTask,
   DashboardData,
   DraftKind,
   JobApplication,
   RoadmapMilestone,
-  WeeklyOutcome,
 } from "@/lib/types";
 import { PDFDownloadLink } from "@react-pdf/renderer";
 import { addDays, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, startOfMonth, startOfWeek, subDays } from "date-fns";
 import {
   ArrowRight,
   Award,
-  BookOpen,
   BriefcaseBusiness,
   CalendarDays,
   Check,
@@ -41,12 +36,9 @@ import {
   Download,
   FileDown,
   FileText,
-  Flame,
   FolderOpen,
   GripVertical,
-  HelpCircle,
   Hourglass,
-  Layers,
   ListChecks,
   Loader2,
   Mail,
@@ -57,14 +49,10 @@ import {
   RefreshCw,
   RotateCcw,
   Send,
-  Settings,
-  ShieldCheck,
   Sparkles,
   Target,
-  Trash2,
   Upload,
   UserRoundCheck,
-  X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -84,7 +72,6 @@ export default function Home() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Sub-states
   const [month, setMonth] = useState(new Date());
   const [draftTarget, setDraftTarget] = useState<{
     company: string;
@@ -99,7 +86,6 @@ export default function Home() {
   const [resumeContent, setResumeContent] = useState<ResumeContent | null>(null);
   const [resumeMeta, setResumeMeta] = useState({ company: "", role: "" });
 
-  // Dialog open states
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [milestoneDialogOpen, setMilestoneDialogOpen] = useState(false);
   const [applicationDialogOpen, setApplicationDialogOpen] = useState(false);
@@ -416,9 +402,7 @@ export default function Home() {
   );
 }
 
-// ============================================================================
 // 1. TODAY'S FOCUS COMMAND CENTER (DEFAULT ROUTE)
-// ============================================================================
 function TodayView({
   data,
   setLocation,
@@ -436,7 +420,6 @@ function TodayView({
   const [quickTitle, setQuickTitle] = useState("");
   const [activeSessionTaskId, setActiveSessionTaskId] = useState<number | null>(null);
 
-  // Today Focus List: strictly up to 3 prioritized tasks
   const todayTasks = tasks.filter((t) => t.isTodayFocus && t.status !== "complete").slice(0, 3);
   const nextFocusedMove = todayTasks[0] || tasks.find((t) => t.status !== "complete") || null;
 
@@ -555,7 +538,6 @@ function TodayView({
 
       {/* Main Grid: Today's 3 Tasks + 10-Min Timer Block */}
       <div className="today-grid">
-        {/* Column 1: Today's Focus Queue */}
         <section className="content-card">
           <CardHeading
             icon={<ListChecks size={18} />}
@@ -608,7 +590,6 @@ function TodayView({
             />
           )}
 
-          {/* Quick Capture Bar */}
           <form onSubmit={handleQuickCapture} className="quick-capture-box">
             <Plus size={16} className="text-amber-700" />
             <input
@@ -622,7 +603,6 @@ function TodayView({
           </form>
         </section>
 
-        {/* Column 2: 10-Minute Focus Block Timer */}
         <section className="timer-card">
           <CardHeading icon={<Hourglass size={18} />} title="10-Minute Focus Block" />
           <p className="text-xs text-slate-500 mb-2">
@@ -632,7 +612,6 @@ function TodayView({
         </section>
       </div>
 
-      {/* Pulse Summary Cards */}
       <section className="signal-grid">
         <MetricCard
           icon={<Milestone />}
@@ -660,7 +639,6 @@ function TodayView({
   );
 }
 
-// 10-Minute Interactive Timer Component
 function TenMinuteTimer({
   taskId,
   refresh,
@@ -668,7 +646,7 @@ function TenMinuteTimer({
   taskId: number | null;
   refresh: () => void;
 }) {
-  const TOTAL_SECONDS = 600; // 10 minutes
+  const TOTAL_SECONDS = 600;
   const [timeLeft, setTimeLeft] = useState(TOTAL_SECONDS);
   const [isRunning, setIsRunning] = useState(false);
   const intervalRef = useRef<any>(null);
@@ -730,9 +708,7 @@ function TenMinuteTimer({
   );
 }
 
-// ============================================================================
 // 2. ROADMAP VIEW
-// ============================================================================
 function RoadmapView({
   milestones,
   tasks,
@@ -843,7 +819,6 @@ function RoadmapView({
         )}
       </section>
 
-      {/* Unlinked Tasks */}
       <section className="content-card unlinked-tasks">
         <CardHeading icon={<ListChecks size={17} />} title="Unlinked tasks" />
         {tasks.filter((t) => !t.milestoneId).length ? (
@@ -874,9 +849,7 @@ function RoadmapView({
   );
 }
 
-// ============================================================================
 // 3. CALENDAR VIEW
-// ============================================================================
 function CalendarView({
   month,
   setMonth,
@@ -981,9 +954,7 @@ function CalendarView({
   );
 }
 
-// ============================================================================
-// 4. APPLICATIONS VIEW (KANBAN)
-// ============================================================================
+// 4. APPLICATIONS VIEW
 function ApplicationsView({
   applications,
   openApplication,
@@ -1093,9 +1064,7 @@ function ApplicationsView({
   );
 }
 
-// ============================================================================
 // 5. RESUME STUDIO VIEW (OFFLINE PDF BUILDER)
-// ============================================================================
 function ResumeView({
   profile,
   achievements,
@@ -1218,7 +1187,6 @@ function ResumeView({
           </div>
         </div>
 
-        {/* Paper Preview */}
         <div className="resume-preview">
           <div className="paper">
             <header>
@@ -1256,7 +1224,6 @@ function ResumeView({
         </div>
       </section>
 
-      {/* JSON Editor for Fine-tuning */}
       <section className="content-card resume-editor">
         <CardHeading icon={<FileText size={17} />} title="Review & fine-tune structured content" />
         <Textarea
@@ -1265,7 +1232,7 @@ function ResumeView({
             try {
               setResumeContent(JSON.parse(e.target.value));
             } catch {
-              /* Keep existing valid content */
+              /* Keep existing */
             }
           }}
           className="json-editor"
@@ -1278,9 +1245,7 @@ function ResumeView({
   );
 }
 
-// ============================================================================
 // 6. PROFILE & PROOF VIEW (WITH LOCAL ASSET VAULT)
-// ============================================================================
 function ProfileView({
   profile,
   achievements,
@@ -1316,7 +1281,7 @@ function ProfileView({
           fileName: file.name,
           contentType: file.type || "application/pdf",
           sizeBytes: file.size,
-          relativeVaultPath: `vault/${file.name}`,
+          relativeVaultPath: `vault/${Date.now()}_${file.name}`,
           dataBase64: base64,
         });
         toast.success(`Stored "${file.name}" in local document vault.`);
@@ -1343,7 +1308,6 @@ function ProfileView({
       />
 
       <section className="profile-grid">
-        {/* Left Form */}
         <div className="content-card profile-form">
           <CardHeading icon={<UserRoundCheck size={17} />} title="Career profile" />
           <div className="form-two-col">
@@ -1419,7 +1383,6 @@ function ProfileView({
           </div>
         </div>
 
-        {/* Right Column: Achievements & Local Vault */}
         <div className="proof-stack">
           <div className="content-card">
             <CardHeading
@@ -1458,7 +1421,6 @@ function ProfileView({
             )}
           </div>
 
-          {/* Local Vault Asset Uploader */}
           <div className="content-card upload-card">
             <CardHeading icon={<FolderOpen size={17} />} title="Local document vault" />
             <p>Store certificates, event photos, or recommendation letters in your private local vault folder.</p>
@@ -1491,9 +1453,7 @@ function ProfileView({
   );
 }
 
-// ============================================================================
 // 7. WEEKLY RESET VIEW
-// ============================================================================
 function WeeklyResetView({
   data,
   refresh,
@@ -1540,7 +1500,6 @@ function WeeklyResetView({
       />
 
       <div className="today-grid">
-        {/* Set 3 Outcomes */}
         <section className="content-card">
           <CardHeading icon={<Target size={18} />} title="3 Priority Outcomes for This Week" />
           <p className="text-xs text-slate-500 mb-4">
@@ -1572,7 +1531,6 @@ function WeeklyResetView({
           </div>
         </section>
 
-        {/* Milestone Alignment Helper */}
         <section className="content-card">
           <CardHeading icon={<Milestone size={18} />} title="Active Milestones to Draw From" />
           <div className="task-list">
@@ -1593,7 +1551,6 @@ function WeeklyResetView({
         </section>
       </div>
 
-      {/* History Archive */}
       {weeklyOutcomes.length > 0 && (
         <section className="content-card">
           <CardHeading icon={<RotateCcw size={17} />} title="Past Weekly Outcomes" />
@@ -1615,9 +1572,7 @@ function WeeklyResetView({
   );
 }
 
-// ============================================================================
 // 8. SETTINGS VIEW (DATA PERSISTENCE & LOCAL AI)
-// ============================================================================
 function SettingsView({
   data,
   refresh,
@@ -1663,7 +1618,7 @@ function SettingsView({
     a.download = `careeros-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success("Encrypted-format backup archive downloaded.");
+    toast.success("Local backup archive downloaded.");
   };
 
   const handleImportBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1671,7 +1626,7 @@ function SettingsView({
     if (!file) return;
     if (
       !window.confirm(
-        "Are you sure you want to restore from this backup? Your current local data will be replaced."
+        "Are you sure you want to restore from this backup archive? Your current local data will be replaced."
       )
     ) {
       return;
@@ -1681,13 +1636,26 @@ function SettingsView({
       try {
         const parsed = JSON.parse(event.target?.result as string);
         await localRepository.importBackupArchive(parsed);
-        toast.success("Workspace successfully restored from backup!");
+        toast.success("Workspace successfully restored from local backup archive!");
         refresh();
       } catch (err: any) {
-        toast.error("Failed to parse backup archive: " + err.message);
+        toast.error("Failed to parse local backup archive: " + err.message);
       }
     };
     reader.readAsText(file);
+  };
+
+  const handleOpenVault = async () => {
+    if (typeof window !== "undefined" && (window as any).__TAURI_INTERNALS__) {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        await invoke("open_vault_folder");
+      } catch (err: any) {
+        toast.error("Failed to open vault folder: " + err.message);
+      }
+    } else {
+      toast.info("Vault directory is managed at %APPDATA%/com.careeros.desktop/vault/");
+    }
   };
 
   return (
@@ -1695,11 +1663,10 @@ function SettingsView({
       <PageTitle
         eyebrow="System & storage"
         title="Settings"
-        description="Manage local SQLite persistence, document vault, backup archives, and optional local Ollama AI."
+        description="Manage local SQLite persistence, document vault, local backup archives, and optional local Ollama AI."
       />
 
       <div className="settings-grid">
-        {/* Data & Vault Settings */}
         <section className="settings-card">
           <CardHeading icon={<Database size={18} />} title="Data & Local Vault" />
           <div className="privacy-notice">
@@ -1717,13 +1684,17 @@ function SettingsView({
           </div>
 
           <div className="pt-2 border-t border-slate-100 flex flex-col gap-2.5">
+            <Button onClick={handleOpenVault} variant="outline" className="justify-start gap-2">
+              <FolderOpen size={15} /> Open Local Vault Folder
+            </Button>
+
             <Button onClick={handleExportBackup} variant="outline" className="justify-start gap-2">
-              <Download size={15} /> Export Backup Archive (.json)
+              <Download size={15} /> Export Local Backup Archive (.json)
             </Button>
 
             <label className="cursor-pointer">
               <div className="flex items-center gap-2 px-4 py-2 border border-slate-200 hover:bg-slate-50 rounded-md text-xs font-medium text-slate-700">
-                <Upload size={15} /> Restore from Backup (.json)
+                <Upload size={15} /> Restore from Local Backup Archive (.json)
               </div>
               <input
                 type="file"
@@ -1739,11 +1710,10 @@ function SettingsView({
           </p>
         </section>
 
-        {/* Local AI Settings */}
         <section className="settings-card">
           <CardHeading icon={<Sparkles size={18} />} title="Local AI (Ollama)" />
           <div className="privacy-notice">
-            <b>Zero-Cloud Local AI:</b> When enabled, prompt payloads talk exclusively to your local Ollama daemon at <code className="font-mono">http://127.0.0.1:11434</code>. No third-party API keys or remote servers are called.
+            <b>Zero-Cloud Local AI:</b> When enabled, prompt payloads talk exclusively to your local Ollama daemon at <code className="font-mono">http://127.0.0.1:11434</code> via a restricted desktop bridge. No third-party API keys or remote servers are called.
           </div>
 
           <Field label="AI Provider Mode">
@@ -1801,9 +1771,7 @@ function SettingsView({
   );
 }
 
-// ============================================================================
 // 9. PERSONALIZE CHECKLIST MODAL (RISHIK P KUMAR CONTEXT)
-// ============================================================================
 function PersonalizeModal({
   open,
   setOpen,
@@ -1890,9 +1858,6 @@ function PersonalizeModal({
   );
 }
 
-// ============================================================================
-// DRAFT FORM & REVIEW DIALOGS
-// ============================================================================
 function DraftForm({
   target,
   setTarget,
@@ -2030,9 +1995,6 @@ function DraftReview({
   );
 }
 
-// ============================================================================
-// CRUD MODALS
-// ============================================================================
 function MilestoneDialog({ open, setOpen, onSubmit }: any) {
   const [values, setValues] = useState({
     title: "",
@@ -2372,9 +2334,6 @@ function AchievementDialog({ open, setOpen, onSubmit }: any) {
   );
 }
 
-// ============================================================================
-// SHARED UI HELPER COMPONENTS
-// ============================================================================
 function PageTitle({ eyebrow, title, description, action }: any) {
   return (
     <header className="page-title">

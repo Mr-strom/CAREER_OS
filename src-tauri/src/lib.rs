@@ -78,6 +78,7 @@ async fn save_vault_file(
     file_name: String,
     data_base64: String,
 ) -> Result<String, String> {
+    use base64::Engine;
     use std::io::Write;
     let vault_dir = get_vault_dir(&app)?;
     let sanitized_name = file_name
@@ -87,11 +88,13 @@ async fn save_vault_file(
     let unique_name = format!("{}_{}", chrono::Utc::now().timestamp_millis(), sanitized_name);
     let target_path = vault_dir.join(&unique_name);
 
-    let decoded = base64::decode(&data_base64).map_err(|e| format!("Base64 decode error: {}", e))?;
+    let decoded = base64::engine::general_purpose::STANDARD
+        .decode(&data_base64)
+        .map_err(|e| format!("Base64 decode error: {}", e))?;
     let mut file = fs::File::create(&target_path).map_err(|e| format!("Failed to create file: {}", e))?;
     file.write_all(&decoded).map_err(|e| format!("Failed to write file: {}", e))?;
 
-    Ok(unique_name)
+    Ok(format!("vault/{}", unique_name))
 }
 
 #[tauri::command]

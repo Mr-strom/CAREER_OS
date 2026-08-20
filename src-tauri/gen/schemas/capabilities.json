@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Default permissions for CareerOS","local":true,"windows":["main"],"permissions":["core:default","sql:default","fs:default","dialog:default"]}}

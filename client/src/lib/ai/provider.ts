@@ -80,36 +80,43 @@ Rules:
 4. If facts are not provided, focus on the real projects and verified achievements given.`;
 
 export async function checkOllamaAvailability(): Promise<AiStatusResult> {
-  try {
-    // Attempt connecting to local Ollama API
-    const res = await fetch("http://127.0.0.1:11434/api/tags", {
-      method: "GET",
-      signal: AbortSignal.timeout(2500),
-    });
-
-    if (!res.ok) {
+  // Check if running inside Tauri desktop runtime
+  if (typeof window !== "undefined" && (window as any).__TAURI_INTERNALS__) {
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      const status = await invoke<{ available: boolean; models: string[]; error?: string | null }>(
+        "check_ollama_status"
+      );
+      if (status.available) {
+        return {
+          available: true,
+          models: status.models || [],
+          message: `Connected to local Ollama via desktop bridge (${(status.models || []).length} model${
+            (status.models || []).length === 1 ? "" : "s"
+          } found)`,
+        };
+      } else {
+        return {
+          available: false,
+          models: [],
+          message: status.error || "Local Ollama is not running on http://127.0.0.1:11434.",
+        };
+      }
+    } catch (err: any) {
       return {
         available: false,
         models: [],
-        message: `Local Ollama returned status code ${res.status}. Ensure Ollama is running.`,
+        message: `Desktop Ollama bridge check error: ${err?.message || String(err)}`,
       };
     }
-
-    const data = await res.json();
-    const models = (data.models || []).map((m: any) => m.name || m.model).filter(Boolean);
-
-    return {
-      available: true,
-      models,
-      message: `Connected to local Ollama (${models.length} model${models.length === 1 ? "" : "s"} found)`,
-    };
-  } catch (err: any) {
-    return {
-      available: false,
-      models: [],
-      message: "Local Ollama is not running on http://127.0.0.1:11434. Start Ollama on your PC to enable local AI drafting.",
-    };
   }
+
+  // Fallback for non-Tauri dev / test environment
+  return {
+    available: false,
+    models: [],
+    message: "Local Ollama desktop bridge active only inside CareerOS desktop application. Offline deterministic template mode active.",
+  };
 }
 
 export async function generateWithLocalOllama(
@@ -136,25 +143,23 @@ Do not output markdown code fences if possible, just the raw valid JSON.`,
 
   const userPrompt = `${instructions[kind]}\n\nCANDIDATE CONTEXT:\n${context}`;
 
-  const response = await fetch("http://127.0.0.1:11434/api/generate", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: modelName,
-      prompt: userPrompt,
-      system: SYSTEM_PROMPT,
-      stream: false,
-    }),
-    signal: AbortSignal.timeout(90000),
-  });
+  let rawText = "";
 
-  if (!response.ok) {
-    throw new Error(`Ollama generation failed with HTTP ${response.status}: ${response.statusText}`);
+  if (typeof window !== "undefined" && (window as any).__TAURI_INTERNALS__) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    rawText = await invoke<string>("generate_ollama", {
+      request: {
+        model: modelName,
+        prompt: userPrompt,
+        system: SYSTEM_PROMPT,
+      },
+    });
+  } else {
+    // Deterministic fallback when outside desktop runner
+    return generateDeterministicDraft(params);
   }
 
-  const result = await response.json();
-  const rawText = (result.response || "").trim();
-
+  rawText = (rawText || "").trim();
   if (!rawText) {
     throw new Error("Local model returned an empty response.");
   }
