@@ -109,8 +109,17 @@ temp/
 # Webdev artifacts (checkpoint zips, migrations, etc.)
 .webdev/
 
-# Tauri build outputs
+# Tauri build outputs — NEVER commit these
 src-tauri/target/
+src-tauri/gen/
+
+# Tauri bundle artifacts (all platforms)
+*.AppImage
+*.deb
+*.rpm
+*.dmg
+*.app
+src-tauri/target/release/bundle/
 
 # Manus version file (auto-generated, not part of source)
 client/public/__manus__/version.json
