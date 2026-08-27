@@ -1,12 +1,11 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Default permissions for CareerOS",
+  "description": "Scoped default permissions for CareerOS main window",
   "windows": ["main"],
   "permissions": [
     "core:default",
     "sql:default",
-    "fs:default",
     "dialog:default"
   ]
 }

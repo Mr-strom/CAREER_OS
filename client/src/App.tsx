@@ -11,6 +11,7 @@ function Router() {
     <DashboardLayout>
       <Switch>
         <Route path="/" component={Home} />
+        <Route path="/plan" component={Home} />
         <Route path="/roadmap" component={Home} />
         <Route path="/calendar" component={Home} />
         <Route path="/applications" component={Home} />

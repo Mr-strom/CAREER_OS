@@ -2,78 +2,67 @@
 
 # CareerOS
 
-**A privacy-first, offline-first desktop career management workspace**
+**A privacy-first, offline-first desktop career management & career planning workspace**
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
 [![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app/)
-[![tRPC](https://img.shields.io/badge/tRPC-11-2596BE?style=flat-square&logo=trpc&logoColor=white)](https://trpc.io/)
-[![Drizzle](https://img.shields.io/badge/Drizzle_ORM-0.44-C5F74F?style=flat-square)](https://orm.drizzle.team/)
+[![SQLite](https://img.shields.io/badge/SQLite-Local_Native-003B57?style=flat-square&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](./LICENSE)
 
-CareerOS is your personal career command center — a native Windows desktop application that keeps **all your data local, private, and yours**. No accounts. No cloud. No telemetry.
+CareerOS is your personal career command center — a native Windows desktop application that keeps **all your data local, private, and durable**. Zero cloud accounts. Zero remote telemetry. 100% offline-first.
 
 </div>
 
 ---
 
-## ✨ Features
+## ✨ Modules & Features
 
 | Module | Description |
 |---|---|
-| 📊 **Dashboard** | Career progress overview, pipeline summary, upcoming milestones |
-| 🗺️ **Roadmap** | Visual milestone planner with progress checklists |
-| ✅ **Tasks** | Task manager linked to milestones — due dates, priority, status |
-| 📅 **Calendar** | Unified view of tasks, milestones, and application deadlines |
-| 📋 **Application Pipeline** | Kanban board: Applied → Test → Interview → Offer → Rejected |
-| 🏆 **Achievements** | Portfolio workspace: hackathons, certs, projects, skills |
-| 📄 **Resume Builder** | Dynamic resumes tailored to company & role, with live PDF preview |
-| 🤖 **AI Drafting** | Cover letters, emails, achievement phrasing via **local Ollama** |
-| 🔒 **Document Vault** | Private local storage for certificates and resume assets |
-| 📧 **Gmail Handoff** | Draft emails for review — **never auto-sends** |
+| ⚡ **Daily Today Focus** | Max 3 tasks, 1 Next Focused Move, 10-min timer, 1-click gentle rescheduling, no punitive streak counters |
+| 🧭 **Career Plan Engine** | 5 Career Tracks, 7-Stage Validation Cycles (Learn → Test 1 → Review → Test 2 → Evidence → DoD → Review Date) |
+| 📊 **Placement Readiness** | Transparent self-assessment readiness score based on verified evidence and completed cycles |
+| 🏢 **Company Intelligence** | Source-backed, user-entered company requirements and cutoff notes with verification flags |
+| 🗺️ **Roadmap & Milestones** | Visual milestone planner with progress sliders and linked tasks |
+| 📅 **Calendar** | Unified month view of tasks, roadmap targets, and application deadlines |
+| 📋 **Application Pipeline** | 5-Column Kanban: Applied → Test → Interview → Offer → Rejected |
+| 🏆 **Verified Proof** | Hackathon wins, participation records, certificates, and GitHub links with explicit verification badges |
+| 📄 **Resume Studio** | Dynamic resumes tailored to company & role with direct client-side PDF compilation |
+| 🤖 **AI Drafting (Offline)** | Deterministic templates by default; optional local Ollama at `http://127.0.0.1:11434` |
+| 🔒 **Hardened Vault** | Local file storage for PDF/PNG/JPEG/WebP (8 MB limit, magic byte validation, bytes out of SQLite) |
+| 💾 **Dual Backups** | Full Archive Backup (Data + Vault Attachments) vs Data-Only JSON Export with confirmation safeguards |
 
 ---
 
-## 📸 Screenshots
+## 🔐 Privacy & Local Data Architecture
 
-### Dashboard & Application Pipeline
-![Dashboard](docs/screenshots/dashboard.jpg)
+CareerOS is designed with a **strict offline-first, least-privilege architecture**:
 
-### Resume Builder
-![Resume Builder](docs/screenshots/resume-builder.jpg)
-
-### AI Drafting (Local Ollama)
-![AI Drafting](docs/screenshots/ai-drafting.jpg)
-
----
-
-## 🔐 Privacy Architecture
-
-CareerOS is designed with a **zero-cloud, offline-first** philosophy:
-
-- **100% Offline Core** — All data lives in a local SQLite database (`careeros.db`) on your PC
-- **Zero Cloud Telemetry** — No hosted OAuth, no analytics, no remote storage
-- **Local Document Vault** — Files stored in `%APPDATA%\com.careeros.desktop\vault\`
-- **Local AI Only** — When AI is enabled, requests go exclusively to your local [Ollama](https://ollama.com) daemon at `http://127.0.0.1:11434`. No API keys. No internet.
+- **Canonical SQLite Storage** — All profile data, validation cycles, tasks, applications, and metadata live in local SQLite (`sqlite:careeros.db`) located in `%APPDATA%\com.careeros.desktop\careeros.db`.
+- **Zero Cloud Telemetry** — Zero external analytics, tracking pixels, hosted auth, or remote databases.
+- **Hardened Document Vault** — Certificates and assets are stored in `%APPDATA%\com.careeros.desktop\vault\`. Bytes remain outside SQLite, with size (<8 MB), MIME type, extension, and magic header byte verification.
+- **Local AI Only** — When enabled, requests go exclusively to your local [Ollama](https://ollama.com) instance at `127.0.0.1:11434`. Disabled by default; zero hallucinations on unverified metrics.
+- **Legacy Hosted Code Archived** — The original web prototype code is archived under `legacy-hosted/` and is completely inactive.
 
 ---
 
-## 🏗️ Tech Stack
+## 🏗️ Active Tech Stack
 
 ```
-┌─────────────────────────────────────────────┐
-│              Tauri 2 (Rust)                 │  ← Native Windows shell
-│  ┌───────────────────────────────────────┐  │
-│  │        React 19 + TypeScript          │  │  ← UI layer
-│  │         Vite + TailwindCSS 4          │  │
-│  │  ┌─────────────────────────────────┐  │  │
-│  │  │   tRPC v11 + TanStack Query     │  │  │  ← Type-safe API
-│  │  │   Drizzle ORM + SQLite (local)  │  │  │  ← Data layer
-│  │  │   @react-pdf/renderer           │  │  │  ← PDF export
-│  │  │   Ollama (local AI, optional)   │  │  │  ← AI drafting
-│  │  └─────────────────────────────────┘  │  │
-│  └───────────────────────────────────────┘  │
-└─────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────┐
+│                    Tauri 2 (Rust)                       │  ← Native Windows Desktop Shell
+│  ┌───────────────────────────────────────────────────┐  │
+│  │             React 19 + TypeScript                 │  │  ← Polished Navy/Brass/Parchment UI
+│  │              Vite + TailwindCSS 4                 │  │
+│  │  ┌─────────────────────────────────────────────┐  │  │
+│  │  │   Typed SQLite Repository                   │  │  │  ← @tauri-apps/plugin-sql
+│  │  │   Hardened Document Vault (Rust Commands)   │  │  │  ← Scoped local attachments
+│  │  │   @react-pdf/renderer                       │  │  │  ← Client-side PDF export
+│  │  │   Deterministic / Local Ollama Provider     │  │  │  ← Zero remote dependencies
+│  │  └─────────────────────────────────────────────┘  │  │
+│  └───────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -82,172 +71,29 @@ CareerOS is designed with a **zero-cloud, offline-first** philosophy:
 
 ### Prerequisites
 
-| Requirement | Version | Purpose |
-|---|---|---|
-| **Node.js** | v18+ or v20+ | Runtime |
-| **pnpm** | v10+ | Package manager |
-| **Rust + Cargo** | stable (MSVC toolchain) | Desktop build only |
-| **Ollama** | any | Optional — local AI |
+1. **Node.js**: v18+ or v20+ / v22+
+2. **Rust & Cargo**: stable (MSVC toolchain on Windows, required for desktop packaging)
+3. **Local Ollama** (Optional, for offline LLM rewriting)
 
-**Install Rust** (required for desktop builds):
-```bash
-# Install from https://rustup.rs/ — select MSVC toolchain on Windows
-rustup update stable
-```
-
-**Install pnpm** (if not already installed):
-```bash
-npm install -g pnpm
-```
-
----
-
-### Web Development Mode
+### Development Commands
 
 ```bash
-# 1. Clone the repo
-git clone https://github.com/Mr-strom/CAREER_OS.git
-cd CAREER_OS
+# 1. Run TypeScript check
+npm run check
 
-# 2. Install dependencies
-pnpm install
+# 2. Run automated tests (Unit, SQLite Repository, Vault, Career Plan, AI)
+npm test
 
-# 3. Run TypeScript typecheck
-pnpm check
+# 3. Start local development server
+npm run dev
 
-# 4. Run tests
-pnpm test
-
-# 5. Start the Vite dev server (http://127.0.0.1:1420)
-pnpm dev
+# 4. Launch desktop development app
+npm run tauri:dev
 ```
 
----
-
-### Desktop Development Mode (Tauri)
-
-> Requires Rust + MSVC toolchain installed.
+### Desktop Packaging
 
 ```bash
-# Start Tauri dev mode (launches the native window + hot-reload)
-pnpm tauri:dev
-# or
-pnpm dev:desktop
+# Build native Windows installer (.msi / .exe)
+npm run tauri:build
 ```
-
----
-
-## 📦 Desktop Build (Windows)
-
-Compile the native Windows executable and installers:
-
-```bash
-pnpm tauri:build
-# or
-pnpm build:desktop
-```
-
-### Output Artifacts
-
-| Installer | Path | Size |
-|---|---|---|
-| **NSIS Setup (.exe)** | `src-tauri/target/release/bundle/nsis/CareerOS_1.0.0_x64-setup.exe` | ~4.1 MB |
-| **Windows Installer (.msi)** | `src-tauri/target/release/bundle/msi/CareerOS_1.0.0_x64_en-US.msi` | ~5.7 MB |
-| **Standalone Executable** | `src-tauri/target/release/careeros-desktop.exe` | ~15.8 MB |
-
----
-
-## 🛠️ Available Scripts
-
-| Script | Description |
-|---|---|
-| `pnpm dev` | Start Vite dev server |
-| `pnpm build` | Build production frontend |
-| `pnpm check` | TypeScript type check (no emit) |
-| `pnpm test` | Run Vitest test suite |
-| `pnpm format` | Format code with Prettier |
-| `pnpm tauri:dev` | Launch desktop app in dev mode |
-| `pnpm tauri:build` | Build & package desktop installers |
-
----
-
-## 🗄️ Local Data Paths
-
-| Item | Location |
-|---|---|
-| **SQLite Database** | `%APPDATA%\com.careeros.desktop\careeros.db` |
-| **Document Vault** | `%APPDATA%\com.careeros.desktop\vault\` |
-| **Browser Dev Storage** | LocalStorage / IndexedDB (`careeros_local_v1_store`) |
-
----
-
-## 💾 Backup & Restore
-
-### Export Backup
-1. Go to **Settings → Data & Local Vault**
-2. Click **Export Backup Archive (.json)**
-3. Save the file to an external drive or secure location
-
-### Restore Backup
-1. Go to **Settings → Data & Local Vault**
-2. Click **Restore from Backup (.json)**
-3. Select your `.json` file and confirm
-
-> ⚠️ **Warning**: Backup files contain personal data (profile, application records, project notes). Store them securely.
-
----
-
-## 🤖 Local AI Setup (Ollama)
-
-AI is **disabled by default**. To enable:
-
-1. Install [Ollama](https://ollama.com) and start the daemon:
-   ```bash
-   ollama serve
-   ```
-2. Pull a model:
-   ```bash
-   ollama pull llama3.2
-   # or: ollama pull mistral
-   # or: ollama pull deepseek-r1:8b
-   ```
-3. Open CareerOS → **Settings → Local AI (Ollama)**
-4. Select **Local Ollama (127.0.0.1:11434)** and enter your model name
-5. Click **Test Connection**
-
-### Disable AI Completely
-In **Settings → Local AI**, select **Disabled (100% Offline / Rule-based templates)**.
-CareerOS will use deterministic, rule-based formatting using only your stored data.
-
----
-
-## 📁 Project Structure
-
-```
-.
-├── client/                  # React frontend
-│   ├── src/
-│   │   ├── components/      # UI components (Radix UI + shadcn)
-│   │   ├── pages/           # Route pages (Home, ComponentShowcase)
-│   │   ├── hooks/           # Custom React hooks
-│   │   ├── contexts/        # React contexts
-│   │   └── App.tsx
-├── server/                  # tRPC server + Drizzle ORM
-│   ├── db.ts                # Database connection & schema
-│   ├── routers.ts           # tRPC routers
-│   └── careerUtils.ts       # Core business logic utilities
-├── shared/                  # Shared types between client & server
-├── drizzle/                 # Drizzle migrations & schema
-├── src-tauri/               # Tauri Rust backend
-│   ├── src/                 # Rust source
-│   ├── migrations/          # SQLite migrations
-│   └── tauri.conf.json      # Tauri configuration
-├── tests/                   # Vitest test suite
-└── docs/                    # Documentation & screenshots
-```
-
----
-
-## 📄 License
-
-MIT — see [LICENSE](./LICENSE) for details.

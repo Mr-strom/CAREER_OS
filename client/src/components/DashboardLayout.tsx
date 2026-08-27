@@ -3,12 +3,13 @@ import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarInset, Si
 import { useIsMobile } from "@/hooks/useMobile";
 import { localRepository } from "@/lib/repository";
 import { CareerProfile } from "@/lib/types";
-import { BriefcaseBusiness, CalendarDays, CheckCircle2, FileText, LayoutDashboard, Milestone, PanelLeft, RotateCcw, Settings, ShieldCheck, Sparkles, UserRoundCheck } from "lucide-react";
+import { BriefcaseBusiness, CalendarDays, CheckCircle2, Compass, FileText, LayoutDashboard, Milestone, PanelLeft, RotateCcw, Settings, ShieldCheck, Sparkles, UserRoundCheck } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 
 const menuItems = [
   { icon: LayoutDashboard, label: "Today's focus", path: "/" },
+  { icon: Compass, label: "Career Plan", path: "/plan" },
   { icon: Milestone, label: "Roadmap", path: "/roadmap" },
   { icon: CalendarDays, label: "Calendar", path: "/calendar" },
   { icon: BriefcaseBusiness, label: "Applications", path: "/applications" },
@@ -131,7 +132,7 @@ function CareerSidebar({
               </Avatar>
               <span>
                 <b>{profile?.fullName || "Rishik P Kumar"}</b>
-                <small>B.E. AI & DS (2028)</small>
+                <small>{profile?.branch ? "B.E. AI & DS (2028)" : "CMRIT 2028"}</small>
               </span>
             </button>
           </SidebarFooter>

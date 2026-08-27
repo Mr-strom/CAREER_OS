@@ -41,7 +41,7 @@ describe("CareerOS Offline Repository", () => {
     expect(updated.completedAt).toBeDefined();
   });
 
-  it("should reschedule a task with gentle 'Not today' action", async () => {
+  it("should reschedule a task with gentle 'Not today' action without penalty", async () => {
     const tasks = await localRepository.getTasks();
     const task = tasks[0];
     const initialReschedules = task.rescheduledCount || 0;
@@ -54,10 +54,8 @@ describe("CareerOS Offline Repository", () => {
 
   it("should enforce maximum 3 tasks in Today focus", async () => {
     const tasks = await localRepository.getTasks();
-    // Ensure 3 tasks are in today's focus
     const nonFocus = tasks.filter((t) => !t.isTodayFocus);
     if (nonFocus.length > 0) {
-      // Trying to toggle a 4th task when 3 are already active
       const currentToday = tasks.filter((t) => t.isTodayFocus).length;
       if (currentToday >= 3) {
         await expect(localRepository.toggleTodayFocus(nonFocus[0].id)).rejects.toThrow(
@@ -81,8 +79,8 @@ describe("CareerOS Offline Repository", () => {
   });
 
   it("should export and import backup archives cleanly", async () => {
-    const archive = await localRepository.exportBackupArchive();
-    expect(archive.version).toBe(1);
+    const archive = await localRepository.exportFullBackupArchive();
+    expect(archive.version).toBe(2);
     expect(archive.careerosVersion).toContain("offline");
     expect(archive.data.profile?.fullName).toBe("Rishik P Kumar");
 
@@ -91,8 +89,8 @@ describe("CareerOS Offline Repository", () => {
     const modified = await localRepository.getDashboardData();
     expect(modified.profile?.fullName).toBe("Updated Test Name");
 
-    // Restore from archive
-    await localRepository.importBackupArchive(archive);
+    // Restore from archive with confirmation
+    await localRepository.importBackupArchive(archive, true);
     const restored = await localRepository.getDashboardData();
     expect(restored.profile?.fullName).toBe("Rishik P Kumar");
   });
@@ -118,6 +116,8 @@ describe("AI Context & Prompt Construction", () => {
         title: "AtherNex BMSCE Hackathon Winner",
         organization: "BMSCE",
         skillsJson: '["Python", "Streamlit"]',
+        verifiedByUser: true,
+        evidenceState: "verified-by-user" as const,
       },
     ];
 

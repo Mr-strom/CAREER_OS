@@ -5,6 +5,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import OnboardingModal from "@/components/OnboardingModal";
+import CareerPlan from "./CareerPlan";
 import {
   checkOllamaAvailability,
   generateDeterministicDraft,
@@ -13,18 +16,22 @@ import {
 import { localRepository } from "@/lib/repository";
 import {
   Achievement,
+  ApplicationStatus,
   CareerAsset,
   CareerTask,
   DashboardData,
   DraftKind,
+  EvidenceState,
   JobApplication,
   RoadmapMilestone,
 } from "@/lib/types";
 import { PDFDownloadLink } from "@react-pdf/renderer";
 import { addDays, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, startOfMonth, startOfWeek, subDays } from "date-fns";
 import {
+  AlertCircle,
   ArrowRight,
   Award,
+  BookOpen,
   BriefcaseBusiness,
   CalendarDays,
   Check,
@@ -32,11 +39,13 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  Compass,
   Database,
   Download,
   FileDown,
   FileText,
   FolderOpen,
+  Github,
   GripVertical,
   Hourglass,
   ListChecks,
@@ -49,8 +58,10 @@ import {
   RefreshCw,
   RotateCcw,
   Send,
+  ShieldCheck,
   Sparkles,
   Target,
+  Trash2,
   Upload,
   UserRoundCheck,
 } from "lucide-react";
@@ -90,7 +101,7 @@ export default function Home() {
   const [milestoneDialogOpen, setMilestoneDialogOpen] = useState(false);
   const [applicationDialogOpen, setApplicationDialogOpen] = useState(false);
   const [achievementDialogOpen, setAchievementDialogOpen] = useState(false);
-  const [personalizeDialogOpen, setPersonalizeDialogOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
 
   const refreshData = useCallback(async () => {
     try {
@@ -120,6 +131,11 @@ export default function Home() {
     }
     setGeneratingDraft(true);
     try {
+      // Filter strictly for verified/included achievements
+      const verifiedAchievements = achievements.filter(
+        (a) => a.includedInAi !== false && (a.verifiedByUser || a.evidenceState === "verified-by-user")
+      );
+
       let result;
       if (settings.aiProvider === "ollama-local") {
         result = await generateWithLocalOllama(
@@ -129,8 +145,8 @@ export default function Home() {
             role: target.role,
             profile,
             achievements: target.achievementId
-              ? achievements.filter((a) => a.id === target.achievementId)
-              : achievements,
+              ? verifiedAchievements.filter((a) => a.id === target.achievementId)
+              : verifiedAchievements,
           },
           settings.ollamaModel || "llama3.2"
         );
@@ -141,8 +157,8 @@ export default function Home() {
           role: target.role,
           profile,
           achievements: target.achievementId
-            ? achievements.filter((a) => a.id === target.achievementId)
-            : achievements,
+            ? verifiedAchievements.filter((a) => a.id === target.achievementId)
+            : verifiedAchievements,
         });
       }
 
@@ -191,8 +207,15 @@ export default function Home() {
           data={data}
           setLocation={setLocation}
           openTask={() => setTaskDialogOpen(true)}
-          openPersonalize={() => setPersonalizeDialogOpen(true)}
+          openOnboarding={() => setOnboardingOpen(true)}
           refresh={refreshData}
+        />
+      )}
+
+      {activeView === "plan" && (
+        <CareerPlan
+          data={data}
+          onRefresh={refreshData}
         />
       )}
 
@@ -273,6 +296,7 @@ export default function Home() {
               achievementId: achievement.id,
             });
           }}
+          openOnboarding={() => setOnboardingOpen(true)}
           refresh={refreshData}
         />
       )}
@@ -310,7 +334,7 @@ export default function Home() {
               {draftTarget.kind === "achievement" ? "Tailor Achievement Wording" : "Shape a Tailored Draft"}
             </DialogTitle>
             <DialogDescription>
-              CareerOS uses your stored verified achievements and projects. The result remains in review mode before you send or copy it.
+              CareerOS uses your verified achievements and projects. Result remains in review mode before you use it.
             </DialogDescription>
           </DialogHeader>
           <DraftForm
@@ -391,12 +415,12 @@ export default function Home() {
         }}
       />
 
-      <PersonalizeModal
-        open={personalizeDialogOpen}
-        setOpen={setPersonalizeDialogOpen}
+      {/* Truthful First-Run Onboarding Modal */}
+      <OnboardingModal
+        open={onboardingOpen}
+        onOpenChange={setOnboardingOpen}
         profile={profile}
-        settings={settings}
-        refresh={refreshData}
+        onSaved={() => refreshData()}
       />
     </>
   );
@@ -407,13 +431,13 @@ function TodayView({
   data,
   setLocation,
   openTask,
-  openPersonalize,
+  openOnboarding,
   refresh,
 }: {
   data: DashboardData;
   setLocation: (path: string) => void;
   openTask: () => void;
-  openPersonalize: () => void;
+  openOnboarding: () => void;
   refresh: () => void;
 }) {
   const { tasks, milestones, applications, settings } = data;
@@ -452,7 +476,7 @@ function TodayView({
 
   const handleReschedule = async (taskId: number) => {
     await localRepository.rescheduleTask(taskId);
-    toast.info("Rescheduled task to tomorrow. Kept momentum without guilt.");
+    toast.info("Rescheduled to tomorrow. Kept momentum without punitive streak penalties.");
     refresh();
   };
 
@@ -461,7 +485,7 @@ function TodayView({
       <PageTitle
         eyebrow="Daily command center"
         title="Win today's focused hours."
-        description="One primary outcome at a time. Zero clutter, zero distractions."
+        description="At most three active tasks. One next focused move. Gentle, guilt-free momentum."
         action={
           <div className="button-pair">
             <Button onClick={openTask} className="gold-button">
@@ -471,26 +495,15 @@ function TodayView({
         }
       />
 
-      {!settings.personalizeCompleted && (
-        <section className="personalize-banner">
-          <div className="personalize-banner-content">
-            <Sparkles size={20} className="text-amber-600 flex-none" />
-            <div>
-              <h4>Personalize CareerOS Checklist</h4>
-              <p>Review and verify your CMRIT education details, 4 SGPA records, hackathon wins, and target roles.</p>
-            </div>
-          </div>
-          <Button onClick={openPersonalize} size="sm" className="gold-button">
-            Review Profile Details
-          </Button>
-        </section>
-      )}
-
       {/* Hero: Focused Next Move */}
       <section className="focused-move-card">
         <div className="focused-move-head">
           <span>⚡ Next Focused Move</span>
-          {nextFocusedMove && <Badge variant="outline" className="border-amber-400 text-amber-300 capitalize">{nextFocusedMove.priority} priority</Badge>}
+          {nextFocusedMove && (
+            <Badge variant="outline" className="border-amber-400 text-amber-300 capitalize">
+              {nextFocusedMove.priority} priority
+            </Badge>
+          )}
         </div>
 
         {nextFocusedMove ? (
@@ -503,10 +516,7 @@ function TodayView({
                   : "Independent focused task for today.")}
             </p>
             <div className="focused-move-actions">
-              <Button
-                onClick={() => handleCompleteTask(nextFocusedMove)}
-                className="gold-button"
-              >
+              <Button onClick={() => handleCompleteTask(nextFocusedMove)} className="gold-button">
                 <Check size={16} /> Mark as Complete
               </Button>
               <Button
@@ -519,7 +529,7 @@ function TodayView({
               <button
                 onClick={() => handleReschedule(nextFocusedMove.id)}
                 className="not-today-btn"
-                title="Move task to tomorrow without guilt"
+                title="Gentle rollover: move task to tomorrow"
               >
                 <RotateCcw size={12} /> Not today
               </button>
@@ -541,7 +551,7 @@ function TodayView({
         <section className="content-card">
           <CardHeading
             icon={<ListChecks size={18} />}
-            title="Today's Focus (Max 3)"
+            title="Today's Focus (Max 3 Tasks)"
             action={
               <button onClick={() => setLocation("/roadmap")}>
                 Roadmap <ArrowRight size={13} />
@@ -564,13 +574,13 @@ function TodayView({
                     <b>{task.title}</b>
                     <small>
                       {task.dueDate ? `Due ${format(new Date(task.dueDate), "MMM d")}` : "Today"}
-                      {task.rescheduledCount > 0 && ` · Rescheduled ${task.rescheduledCount}x`}
+                      {task.rescheduledCount > 0 && ` · Rolled over ${task.rescheduledCount}x`}
                     </small>
                   </div>
                   <button
                     onClick={() => handleReschedule(task.id)}
                     className="not-today-btn"
-                    title="Reschedule to tomorrow"
+                    title="Move to tomorrow"
                   >
                     Not today
                   </button>
@@ -581,7 +591,7 @@ function TodayView({
             <EmptyState
               icon={<CheckCircle2 />}
               title="Today's queue is clear"
-              description="Choose up to 3 tasks from your roadmap to focus on today."
+              description="Select up to 3 high-impact tasks from your roadmap to focus on today."
               action={
                 <Button variant="outline" onClick={openTask}>
                   Add task to today
@@ -606,7 +616,7 @@ function TodayView({
         <section className="timer-card">
           <CardHeading icon={<Hourglass size={18} />} title="10-Minute Focus Block" />
           <p className="text-xs text-slate-500 mb-2">
-            Eliminate friction. Commit to just 10 focused minutes of deep execution.
+            Eliminate friction. Commit to 10 minutes of uninterrupted execution.
           </p>
           <TenMinuteTimer taskId={activeSessionTaskId} refresh={refresh} />
         </section>
@@ -614,24 +624,24 @@ function TodayView({
 
       <section className="signal-grid">
         <MetricCard
+          icon={<Compass />}
+          label="Validation Cycles"
+          value={(data.cycles || []).filter((c) => c.status === "completed").length}
+          detail={`${(data.cycles || []).length} total cycles active`}
+          tone="blue"
+        />
+        <MetricCard
           icon={<Milestone />}
           label="Active Milestones"
           value={milestones.filter((m) => m.status !== "complete").length}
           detail={`${milestones.length} total on roadmap`}
-          tone="blue"
-        />
-        <MetricCard
-          icon={<BriefcaseBusiness />}
-          label="Active Applications"
-          value={applications.filter((a) => !["rejected", "offer"].includes(a.status)).length}
-          detail={`${applications.length} tracked`}
           tone="gold"
         />
         <MetricCard
           icon={<Award />}
           label="Verified Proof Records"
-          value={data.achievements.length}
-          detail="Hackathon wins & projects"
+          value={data.achievements.filter((a) => a.verifiedByUser).length}
+          detail="Hackathon wins & certificates"
           tone="green"
         />
       </section>
@@ -663,7 +673,7 @@ function TenMinuteTimer({
               durationSeconds: TOTAL_SECONDS,
               completed: true,
             });
-            toast.success("10-minute focus session completed! Great job on taking focused action.");
+            toast.success("10-minute focus session logged!");
             refresh();
             return TOTAL_SECONDS;
           }
@@ -874,16 +884,6 @@ function CalendarView({
     [month]
   );
 
-  const dates = [
-    ...tasks.map((item) => ({ date: item.dueDate, label: item.title, type: "task" })),
-    ...milestones.map((item) => ({ date: item.targetDate, label: item.title, type: "milestone" })),
-    ...applications.map((item) => ({
-      date: item.deadline,
-      label: `${item.company} — ${item.role}`,
-      type: "deadline",
-    })),
-  ].filter((item) => item.date);
-
   return (
     <div className="page-stack">
       <PageTitle
@@ -898,18 +898,20 @@ function CalendarView({
       />
 
       <section className="calendar-shell">
-        <header className="calendar-toolbar">
-          <button onClick={() => setMonth(subDays(startOfMonth(month), 1))} aria-label="Previous month">
-            <ChevronLeft size={18} />
-          </button>
+        <div className="calendar-toolbar">
           <div>
             <h3>{format(month, "MMMM yyyy")}</h3>
-            <span>Tasks, roadmap targets & deadlines</span>
+            <span>Month overview</span>
           </div>
-          <button onClick={() => setMonth(addDays(endOfMonth(month), 1))} aria-label="Next month">
-            <ChevronRight size={18} />
-          </button>
-        </header>
+          <div className="flex gap-1.5">
+            <button onClick={() => setMonth(subDays(startOfMonth(month), 1))}>
+              <ChevronLeft size={16} />
+            </button>
+            <button onClick={() => setMonth(addDays(endOfMonth(month), 1))}>
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        </div>
 
         <div className="calendar-weekdays">
           {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
@@ -918,43 +920,38 @@ function CalendarView({
         </div>
 
         <div className="month-grid">
-          {days.map((day) => {
-            const eventList = dates.filter((e) => isSameDay(new Date(e.date!), day));
+          {days.map((day, idx) => {
+            const isCurrentMonth = isSameMonth(day, month);
+            const isToday = isSameDay(day, new Date());
+            const dayTasks = tasks.filter((t) => t.dueDate && isSameDay(new Date(t.dueDate), day));
+            const dayMilestones = milestones.filter((m) => m.targetDate && isSameDay(new Date(m.targetDate), day));
+
             return (
               <div
-                className={`day-cell ${isSameMonth(day, month) ? "" : "outside"} ${
-                  isSameDay(day, new Date()) ? "today" : ""
-                }`}
-                key={day.toISOString()}
+                key={idx}
+                className={`day-cell ${!isCurrentMonth ? "outside" : ""} ${isToday ? "today" : ""}`}
               >
-                <span className="day-number">{format(day, "d")}</span>
-                {eventList.slice(0, 3).map((event, idx) => (
-                  <span className={`calendar-event ${event.type}`} key={idx}>
-                    {event.label}
-                  </span>
+                <div className="day-number">{format(day, "d")}</div>
+                {dayTasks.map((t) => (
+                  <div key={t.id} className="calendar-event task" title={t.title}>
+                    • {t.title}
+                  </div>
+                ))}
+                {dayMilestones.map((m) => (
+                  <div key={m.id} className="calendar-event milestone" title={m.title}>
+                    ★ {m.title}
+                  </div>
                 ))}
               </div>
             );
           })}
         </div>
       </section>
-
-      <section className="calendar-legend">
-        <span>
-          <i className="task" /> Task
-        </span>
-        <span>
-          <i className="milestone" /> Roadmap
-        </span>
-        <span>
-          <i className="deadline" /> Deadline
-        </span>
-      </section>
     </div>
   );
 }
 
-// 4. APPLICATIONS VIEW
+// 4. APPLICATIONS VIEW (KANBAN PIPELINE)
 function ApplicationsView({
   applications,
   openApplication,
@@ -966,9 +963,9 @@ function ApplicationsView({
   openDraft: (app: JobApplication, kind: DraftKind) => void;
   refresh: () => void;
 }) {
-  const [dragged, setDragged] = useState<JobApplication | null>(null);
+  const columns: ApplicationStatus[] = ["applied", "test", "interview", "offer", "rejected"];
 
-  const handleStatusChange = async (id: number, status: any) => {
+  const handleStatusChange = async (id: number, status: ApplicationStatus) => {
     await localRepository.updateApplication(id, { status });
     refresh();
   };
@@ -976,95 +973,76 @@ function ApplicationsView({
   return (
     <div className="page-stack">
       <PageTitle
-        eyebrow="Opportunity pipeline"
-        title="Application pipeline"
-        description="Track every company, protect every deadline, and shape tailored narratives before each conversation."
+        eyebrow="Application Pipeline"
+        title="Job & Internship Pipeline"
+        description="Track your active campus placement drives and external internship applications."
         action={
           <Button onClick={openApplication} className="gold-button">
-            <Plus size={16} /> Add target company
+            <Plus size={16} /> New Application
           </Button>
         }
       />
 
-      <section className="kanban-board">
-        {Object.keys(columnMeta).map((status) => (
-          <div
-            className="kanban-column"
-            key={status}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={() => {
-              if (dragged && dragged.status !== status) {
-                handleStatusChange(dragged.id, status);
-              }
-              setDragged(null);
-            }}
-          >
-            <header>
-              <span className={`kanban-dot ${columnMeta[status].accent}`} />
-              <b>{columnMeta[status].label}</b>
-              <small>{applications.filter((item) => item.status === status).length}</small>
-            </header>
+      <div className="kanban-board">
+        {columns.map((col) => {
+          const colApps = applications.filter((a) => a.status === col);
+          const meta = columnMeta[col];
 
-            <div className="kanban-cards">
-              {applications
-                .filter((item) => item.status === status)
-                .map((application) => (
-                  <article
-                    className="application-card"
-                    key={application.id}
-                    draggable
-                    onDragStart={() => setDragged(application)}
-                  >
-                    <div className="application-card-top">
-                      <GripVertical size={15} />
-                      <Badge variant="outline">{application.location || "Bengaluru"}</Badge>
+          return (
+            <div className="kanban-column" key={col}>
+              <header>
+                <span className={`kanban-dot ${meta.accent}`} />
+                <b>{meta.label}</b>
+                <small>{colApps.length}</small>
+              </header>
+
+              <div className="kanban-cards">
+                {colApps.length === 0 ? (
+                  <div className="kanban-empty">No records</div>
+                ) : (
+                  colApps.map((app) => (
+                    <div className="application-card" key={app.id}>
+                      <div className="application-card-top">
+                        <span className="font-mono text-[10px] text-[#8892a4]">{app.location || "Remote/India"}</span>
+                      </div>
+                      <h3>{app.company}</h3>
+                      <p>{app.role}</p>
+
+                      <div className="pipeline-status-label">
+                        <span>Stage:</span>
+                        <select
+                          value={app.status}
+                          onChange={(e) => handleStatusChange(app.id, e.target.value as ApplicationStatus)}
+                        >
+                          <option value="applied">Applied</option>
+                          <option value="test">Test</option>
+                          <option value="interview">Interview</option>
+                          <option value="offer">Offer</option>
+                          <option value="rejected">Rejected</option>
+                        </select>
+                      </div>
+
+                      <div className="application-actions">
+                        <button onClick={() => openDraft(app, "email")}>
+                          <Mail size={12} /> Email
+                        </button>
+                        <button onClick={() => openDraft(app, "cover_letter")}>
+                          <FileText size={12} /> Cover Letter
+                        </button>
+                      </div>
                     </div>
-                    <h3>{application.company}</h3>
-                    <p>{application.role}</p>
-                    {application.deadline && (
-                      <span className="deadline-line">
-                        <CalendarDays size={13} /> {format(new Date(application.deadline), "MMM d")}
-                      </span>
-                    )}
-
-                    <label className="pipeline-status-label">
-                      Move:
-                      <select
-                        aria-label={`Change ${application.company} status`}
-                        value={application.status}
-                        onChange={(e) => handleStatusChange(application.id, e.target.value)}
-                      >
-                        {Object.entries(columnMeta).map(([val, item]) => (
-                          <option value={val} key={val}>
-                            {item.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <div className="application-actions">
-                      <button onClick={() => openDraft(application, "email")}>
-                        <Mail size={13} /> Email
-                      </button>
-                      <button onClick={() => openDraft(application, "cover_letter")}>
-                        <FileText size={13} /> Letter
-                      </button>
-                    </div>
-                  </article>
-                ))}
-
-              {applications.filter((item) => item.status === status).length === 0 && (
-                <div className="kanban-empty">Drop an application here</div>
-              )}
+                  ))
+                )}
+              </div>
             </div>
-          </div>
-        ))}
-      </section>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
-// 5. RESUME STUDIO VIEW (OFFLINE PDF BUILDER)
+// 5. RESUME VIEW
 function ResumeView({
   profile,
   achievements,
@@ -1077,12 +1055,6 @@ function ResumeView({
   generating,
   refresh,
 }: any) {
-  const draftContent =
-    resumeContent ||
-    (drafts.find((d: any) => d.kind === "resume" && d.status === "reviewed")?.content
-      ? JSON.parse(drafts.find((d: any) => d.kind === "resume" && d.status === "reviewed").content)
-      : null);
-
   let skillsList: string[] = [];
   try {
     skillsList = JSON.parse(profile?.skillsJson || "[]");
@@ -1093,154 +1065,124 @@ function ResumeView({
     projectsList = JSON.parse(profile?.projectsJson || "[]");
   } catch {}
 
-  const exportContent: ResumeContent = draftContent || {
+  const verifiedAchievements = achievements.filter(
+    (a: Achievement) => a.includedInResume !== false && (a.verifiedByUser || a.evidenceState === "verified-by-user")
+  );
+
+  const exportContent = resumeContent || {
     title: profile?.headline || "Software Engineer",
-    professionalSummary: profile?.summary || "",
+    professionalSummary: profile?.summary || "Dedicated candidate with verified engineering builds.",
     skills: skillsList,
     projects: projectsList,
-    achievements: achievements.map((a: any) => ({
+    achievements: verifiedAchievements.map((a: Achievement) => ({
       title: a.title,
-      bullets: [a.description || a.impact || "Achievement record"].filter(Boolean),
+      bullets: [a.impact || a.description || "Demonstrated execution."],
     })),
-  };
-
-  const handleSaveResumeVersion = async () => {
-    if (!profile) return;
-    await localRepository.saveResumeVersion({
-      title: `${resumeMeta.role || "General"} Resume Version`,
-      targetCompany: resumeMeta.company || null,
-      targetRole: resumeMeta.role || null,
-      summary: exportContent.professionalSummary || null,
-      contentJson: JSON.stringify(exportContent),
-    });
-    toast.success("Resume version saved to local library.");
-    refresh();
   };
 
   return (
     <div className="page-stack">
       <PageTitle
-        eyebrow="Narrative, made specific"
-        title="Resume studio"
-        description="Assemble verified proof, tailor the narrative to a company, review the bullets, and download your PDF 100% offline."
+        eyebrow="Resume Studio"
+        title="Structured Resume Compiler"
+        description="Compiles your verified profile facts directly into offline PDFs. Grounded exclusively in verified evidence."
         action={
-          profile && (
-            <PDFDownloadLink
-              document={<ResumePdfDocument profile={profile} content={exportContent} />}
-              fileName={`${profile.fullName?.replace(/\s+/g, "-") || "CareerOS"}-Resume.pdf`}
-            >
-              {({ loading }) => (
-                <Button className="gold-button" disabled={loading}>
-                  <FileDown size={16} /> {loading ? "Compiling PDF..." : "Download PDF"}
-                </Button>
-              )}
-            </PDFDownloadLink>
-          )
+          <PDFDownloadLink
+            document={<ResumePdfDocument profile={profile} content={exportContent} />}
+            fileName={`${profile?.fullName?.replace(/\s+/g, "_") || "Candidate"}_Resume.pdf`}
+          >
+            {({ loading }: { loading: boolean }) => (
+              <Button disabled={loading} className="gold-button flex items-center gap-1.5">
+                <Download size={16} />
+                <span>{loading ? "Compiling PDF..." : "Export Resume PDF"}</span>
+              </Button>
+            )}
+          </PDFDownloadLink>
         }
       />
 
-      <section className="resume-grid">
-        <div className="content-card resume-controls">
-          <p className="section-label">Target positioning</p>
-          <h3>Tailor for your target role.</h3>
-
+      <div className="resume-grid">
+        <section className="content-card resume-controls">
+          <CardHeading icon={<Sparkles size={17} />} title="Target Positioning" />
           <div className="form-stack">
-            <Field label="Target company">
-              <Input
-                value={resumeMeta.company}
-                onChange={(e) => setResumeMeta({ ...resumeMeta, company: e.target.value })}
-                placeholder="e.g. Amadeus"
-              />
-            </Field>
-            <Field label="Target role">
-              <Input
-                value={resumeMeta.role}
-                onChange={(e) => setResumeMeta({ ...resumeMeta, role: e.target.value })}
-                placeholder="e.g. Backend Engineering Intern"
-              />
-            </Field>
+            <div className="form-two-col">
+              <Field label="Target Company">
+                <Input
+                  value={resumeMeta.company}
+                  onChange={(e) => setResumeMeta({ ...resumeMeta, company: e.target.value })}
+                  placeholder="e.g. Amadeus"
+                />
+              </Field>
+              <Field label="Target Role">
+                <Input
+                  value={resumeMeta.role}
+                  onChange={(e) => setResumeMeta({ ...resumeMeta, role: e.target.value })}
+                  placeholder="e.g. Software Engineer"
+                />
+              </Field>
+            </div>
 
             <Button
               onClick={onGenerate}
-              disabled={generating || !profile}
-              className="dark-button"
+              disabled={generating}
+              className="gold-button justify-self-start"
             >
-              {generating ? <Loader2 className="animate-spin" size={16} /> : <Sparkles size={16} />}
-              Generate tailored version
-            </Button>
-
-            <Button
-              variant="outline"
-              disabled={!profile}
-              onClick={handleSaveResumeVersion}
-            >
-              Save this resume version
+              {generating ? <Loader2 className="animate-spin" size={15} /> : <Sparkles size={15} />}
+              <span>Generate Tailored Draft</span>
             </Button>
           </div>
+        </section>
 
-          <div className="resume-proof">
-            <Award size={18} />
-            <div>
-              <b>{achievements.length} verified proof records available</b>
-              <span>Wins and builds are shaped into role-relevant bullets — never fabricated.</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="resume-preview">
+        <section className="resume-preview">
           <div className="paper">
             <header>
-              <span>CAREEROS / RESUME</span>
-              <h2>{profile?.fullName || "Rishik P Kumar"}</h2>
-              <p>{profile?.headline || "B.E. AI & Data Science Candidate"}</p>
+              <span>{profile?.education?.split("·")[0] || "CMR INSTITUTE OF TECHNOLOGY (VTU)"}</span>
+              <h2>{profile?.fullName || "Candidate Name"}</h2>
+              <p>
+                {profile?.email} {profile?.phone ? `| ${profile.phone}` : ""} {profile?.githubUrl ? `| ${profile.githubUrl}` : ""}
+              </p>
             </header>
 
             <section>
-              <h4>PROFILE</h4>
-              <p>{exportContent.professionalSummary || profile?.summary || "Tailored summary will appear here."}</p>
+              <h4>SUMMARY</h4>
+              <p>{exportContent.professionalSummary}</p>
             </section>
 
             <section>
               <h4>SKILLS</h4>
               <div className="resume-chip-row">
-                {(exportContent.skills || skillsList).map((skill: string) => (
-                  <span key={skill}>{skill}</span>
+                {exportContent.skills?.map((s: string) => (
+                  <span key={s}>{s}</span>
                 ))}
               </div>
             </section>
 
             <section>
-              <h4>SELECTED WORK</h4>
-              {(exportContent.projects || projectsList).slice(0, 3).map((project: any, idx: number) => (
+              <h4>SELECTED WORK & PROJECTS</h4>
+              {exportContent.projects?.slice(0, 3).map((p: any, idx: number) => (
                 <div className="paper-entry" key={idx}>
-                  <b>{project.name || project.title}</b>
-                  {(project.bullets || [project.description]).filter(Boolean).map((bullet: string, bIdx: number) => (
-                    <p key={bIdx}>• {bullet}</p>
+                  <b>{p.name || p.title}</b>
+                  {(p.bullets || [p.description]).filter(Boolean).map((b: string, bIdx: number) => (
+                    <p key={bIdx}>• {b}</p>
+                  ))}
+                </div>
+              ))}
+            </section>
+
+            <section>
+              <h4>VERIFIED ACHIEVEMENTS</h4>
+              {exportContent.achievements?.map((a: any, idx: number) => (
+                <div className="paper-entry" key={idx}>
+                  <b>{a.title}</b>
+                  {a.bullets?.map((b: string, bIdx: number) => (
+                    <p key={bIdx}>• {b}</p>
                   ))}
                 </div>
               ))}
             </section>
           </div>
-        </div>
-      </section>
-
-      <section className="content-card resume-editor">
-        <CardHeading icon={<FileText size={17} />} title="Review & fine-tune structured content" />
-        <Textarea
-          value={JSON.stringify(exportContent, null, 2)}
-          onChange={(e) => {
-            try {
-              setResumeContent(JSON.parse(e.target.value));
-            } catch {
-              /* Keep existing */
-            }
-          }}
-          className="json-editor"
-        />
-        <p className="form-hint">
-          This structured JSON directly compiles into your offline PDF. Edit bullet points or summaries here anytime.
-        </p>
-      </section>
+        </section>
+      </div>
     </div>
   );
 }
@@ -1252,6 +1194,7 @@ function ProfileView({
   assets,
   openAchievement,
   openDraft,
+  openOnboarding,
   refresh,
 }: any) {
   const [form, setForm] = useState(profile);
@@ -1262,7 +1205,7 @@ function ProfileView({
     setSaving(true);
     try {
       await localRepository.saveProfile(form);
-      toast.success("Profile details saved to local database.");
+      toast.success("Profile saved to local database.");
       refresh();
     } catch {
       toast.error("Failed to save profile.");
@@ -1277,20 +1220,18 @@ function ProfileView({
       const reader = new FileReader();
       reader.onload = async () => {
         const base64 = (reader.result as string).split(",")[1];
-        await localRepository.saveAsset({
-          fileName: file.name,
-          contentType: file.type || "application/pdf",
-          sizeBytes: file.size,
-          relativeVaultPath: `vault/${Date.now()}_${file.name}`,
-          dataBase64: base64,
-        });
+        await localRepository.saveVaultFile(
+          file.name,
+          file.type || "application/pdf",
+          base64
+        );
         toast.success(`Stored "${file.name}" in local document vault.`);
         setFile(null);
         refresh();
       };
       reader.readAsDataURL(file);
-    } catch {
-      toast.error("Failed to store asset.");
+    } catch (err: any) {
+      toast.error(`Vault upload failed: ${err.message || String(err)}`);
     }
   };
 
@@ -1301,15 +1242,20 @@ function ProfileView({
         title="Profile & career proof"
         description="The facts you save here are the only ground truth used to shape resumes and application drafts."
         action={
-          <Button onClick={handleSaveProfile} disabled={saving} className="gold-button">
-            {saving ? <Loader2 className="animate-spin" size={16} /> : <Check size={16} />} Save profile
-          </Button>
+          <div className="flex gap-2">
+            <Button onClick={openOnboarding} variant="outline" className="border-[#ded6ca] text-[#15263f]">
+              <ShieldCheck size={16} /> Re-verify Profile
+            </Button>
+            <Button onClick={handleSaveProfile} disabled={saving} className="gold-button">
+              {saving ? <Loader2 className="animate-spin" size={16} /> : <Check size={16} />} Save profile
+            </Button>
+          </div>
         }
       />
 
       <section className="profile-grid">
         <div className="content-card profile-form">
-          <CardHeading icon={<UserRoundCheck size={17} />} title="Career profile" />
+          <CardHeading icon={<UserRoundCheck size={17} />} title="Career Profile" />
           <div className="form-two-col">
             <Field label="Full name">
               <Input
@@ -1353,21 +1299,6 @@ function ProfileView({
           </Field>
 
           <div className="form-two-col">
-            <Field label="Skills (JSON list)">
-              <Textarea
-                value={form.skillsJson || "[]"}
-                onChange={(e) => setForm({ ...form, skillsJson: e.target.value })}
-              />
-            </Field>
-            <Field label="Projects (JSON list)">
-              <Textarea
-                value={form.projectsJson || "[]"}
-                onChange={(e) => setForm({ ...form, projectsJson: e.target.value })}
-              />
-            </Field>
-          </div>
-
-          <div className="form-two-col">
             <Field label="GitHub URL">
               <Input
                 value={form.githubUrl || ""}
@@ -1387,7 +1318,7 @@ function ProfileView({
           <div className="content-card">
             <CardHeading
               icon={<Award size={17} />}
-              title="Achievements"
+              title="Verified Achievements"
               action={
                 <Button onClick={openAchievement} size="sm" variant="outline">
                   <Plus size={14} /> Add proof
@@ -1402,7 +1333,12 @@ function ProfileView({
                       <Award size={15} />
                     </div>
                     <div>
-                      <b>{achievement.title}</b>
+                      <div className="flex items-center gap-1.5">
+                        <b>{achievement.title}</b>
+                        <Badge className="text-[9px] bg-[#e6f6ee] text-[#1b734e] border-0">
+                          {achievement.evidenceState || "verified-by-user"}
+                        </Badge>
+                      </div>
                       <small>{achievement.organization || achievement.type.replaceAll("_", " ")}</small>
                     </div>
                     <button className="tailor-achievement" onClick={() => openDraft(achievement)}>
@@ -1422,12 +1358,12 @@ function ProfileView({
           </div>
 
           <div className="content-card upload-card">
-            <CardHeading icon={<FolderOpen size={17} />} title="Local document vault" />
-            <p>Store certificates, event photos, or recommendation letters in your private local vault folder.</p>
+            <CardHeading icon={<FolderOpen size={17} />} title="Local Document Vault (Max 8 MB)" />
+            <p>Store certificates (PDF/PNG/JPEG/WebP) in your private local vault folder.</p>
             <div className="upload-row">
               <Input
                 type="file"
-                accept=".pdf,image/*"
+                accept=".pdf,.jpg,.jpeg,.png,.webp"
                 onChange={(e) => setFile(e.target.files?.[0] || null)}
               />
               <Button disabled={!file} onClick={handleUploadAsset} variant="outline">
@@ -1453,7 +1389,7 @@ function ProfileView({
   );
 }
 
-// 7. WEEKLY RESET VIEW
+// 7. WEEKLY RESET VIEW (WITH EXAM / BACKLOG LOAD THROTTLING)
 function WeeklyResetView({
   data,
   refresh,
@@ -1461,13 +1397,17 @@ function WeeklyResetView({
   data: DashboardData;
   refresh: () => void;
 }) {
-  const { milestones, tasks, weeklyOutcomes } = data;
+  const { milestones, tasks, weeklyOutcomes, tracks } = data;
   const currentWeekStart = new Date().toISOString().slice(0, 10);
+  const currentWeekEnd = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
   const existingThisWeek = weeklyOutcomes.find((w) => w.weekStart === currentWeekStart);
 
   const [outcome1, setOutcome1] = useState(existingThisWeek?.outcome1 || "");
   const [outcome2, setOutcome2] = useState(existingThisWeek?.outcome2 || "");
   const [outcome3, setOutcome3] = useState(existingThisWeek?.outcome3 || "");
+  const [isExamWeek, setIsExamWeek] = useState(false);
+  const [isBacklogFocusWeek, setIsBacklogFocusWeek] = useState(false);
+  const [reflection, setReflection] = useState("");
 
   const handleSaveOutcomes = async () => {
     if (!outcome1.trim()) {
@@ -1480,30 +1420,74 @@ function WeeklyResetView({
       outcome2: outcome2.trim() || null,
       outcome3: outcome3.trim() || null,
     });
-    toast.success("Weekly focus outcomes saved!");
+
+    await localRepository.saveWeeklyReview({
+      weekStart: currentWeekStart,
+      weekEnd: currentWeekEnd,
+      isExamWeek,
+      isBacklogFocusWeek,
+      track1Outcome: outcome1.trim(),
+      track2Outcome: outcome2.trim() || null,
+      track3Outcome: outcome3.trim() || null,
+      hoursPlanned: isExamWeek ? 8 : 18,
+      hoursLogged: 0,
+      reflection: reflection.trim() || null,
+    });
+
+    toast.success("Weekly reset saved!");
     refresh();
   };
-
-  const completedTasksCount = tasks.filter((t) => t.status === "complete").length;
 
   return (
     <div className="page-stack">
       <PageTitle
         eyebrow="Reflect & align"
         title="Weekly reset"
-        description="Convert high-level roadmap milestones into 3 tangible, high-impact outcomes for the upcoming 7 days."
+        description="Choose 3 high-impact outcomes across your 5 tracks. Exam/Backlog weeks automatically throttle load to prevent burnout."
         action={
           <Button onClick={handleSaveOutcomes} className="gold-button">
-            <Check size={16} /> Save Weekly Outcomes
+            <Check size={16} /> Save Weekly Reset
           </Button>
         }
       />
 
+      {/* Exam Week Throttling Notice */}
+      <div className="p-4 bg-[#fff8eb] border border-[#eed6a6] rounded-2xl flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <AlertCircle size={22} className="text-[#8c5d14] shrink-0" />
+          <div>
+            <h4 className="text-xs font-bold text-[#8c5d14] m-0">Exam & Backlog Load Throttling Mode</h4>
+            <p className="text-xs text-[#79643d] m-0 mt-0.5">
+              Flag exam or backlog review weeks so placement work load reduces gently rather than disappearing or causing failure.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-4 shrink-0">
+          <label className="flex items-center gap-1.5 text-xs text-[#8c5d14] font-semibold cursor-pointer">
+            <Checkbox
+              checked={isExamWeek}
+              onCheckedChange={(c) => setIsExamWeek(Boolean(c))}
+            />
+            Exam Week
+          </label>
+          <label className="flex items-center gap-1.5 text-xs text-[#8c5d14] font-semibold cursor-pointer">
+            <Checkbox
+              checked={isBacklogFocusWeek}
+              onCheckedChange={(c) => setIsBacklogFocusWeek(Boolean(c))}
+            />
+            Backlog Clearance Week
+          </label>
+        </div>
+      </div>
+
       <div className="today-grid">
         <section className="content-card">
-          <CardHeading icon={<Target size={18} />} title="3 Priority Outcomes for This Week" />
+          <CardHeading icon={<Target size={18} />} title="3 Priority Outcomes Across 5 Tracks" />
           <p className="text-xs text-slate-500 mb-4">
-            Pick 3 concrete wins that will move your placement readiness, academics, and portfolio forward this week.
+            {isExamWeek
+              ? "Exam week active: Priority shifts 80% to VTU subjects and backlog modules."
+              : "Pick 3 concrete wins that will move your placement readiness, academics, and portfolio forward this week."}
           </p>
 
           <div className="form-stack">
@@ -1511,28 +1495,37 @@ function WeeklyResetView({
               <Input
                 value={outcome1}
                 onChange={(e) => setOutcome1(e.target.value)}
-                placeholder="e.g. Solve 15 sliding-window & hash map questions"
+                placeholder="e.g. Solve 15 sliding-window & hash map questions (Placement Core)"
               />
             </Field>
             <Field label="Outcome 2">
               <Input
                 value={outcome2}
                 onChange={(e) => setOutcome2(e.target.value)}
-                placeholder="e.g. Finish module revision notes for backlog subject"
+                placeholder="e.g. Finish Module 3 numericals for backlog subject with formula sheet (Academics)"
               />
             </Field>
             <Field label="Outcome 3">
               <Input
                 value={outcome3}
                 onChange={(e) => setOutcome3(e.target.value)}
-                placeholder="e.g. Build and benchmark local Ollama draft generation"
+                placeholder="e.g. Complete CareerOS offline validation cycles test suite (Applied AI)"
+              />
+            </Field>
+
+            <Field label="Weekly Reflection / Strategy Adjustments">
+              <Textarea
+                value={reflection}
+                onChange={(e) => setReflection(e.target.value)}
+                placeholder="What went well last week? What friction can be removed?"
+                className="min-h-[60px]"
               />
             </Field>
           </div>
         </section>
 
         <section className="content-card">
-          <CardHeading icon={<Milestone size={18} />} title="Active Milestones to Draw From" />
+          <CardHeading icon={<Milestone size={18} />} title="Active Roadmap Milestones" />
           <div className="task-list">
             {milestones
               .filter((m) => m.status !== "complete")
@@ -1544,30 +1537,8 @@ function WeeklyResetView({
                 </div>
               ))}
           </div>
-
-          <div className="mt-4 p-3 bg-amber-50 rounded-lg text-xs text-amber-900 border border-amber-200">
-            <b>Momentum:</b> {completedTasksCount} total tasks checked off in your workspace.
-          </div>
         </section>
       </div>
-
-      {weeklyOutcomes.length > 0 && (
-        <section className="content-card">
-          <CardHeading icon={<RotateCcw size={17} />} title="Past Weekly Outcomes" />
-          <div className="space-y-3">
-            {weeklyOutcomes.map((wo) => (
-              <div key={wo.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                <span className="category-label">Week of {wo.weekStart}</span>
-                <ul className="list-disc pl-5 mt-1 text-xs text-slate-700 space-y-1">
-                  <li>{wo.outcome1}</li>
-                  {wo.outcome2 && <li>{wo.outcome2}</li>}
-                  {wo.outcome3 && <li>{wo.outcome3}</li>}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
     </div>
   );
 }
@@ -1585,6 +1556,16 @@ function SettingsView({
   const [modelName, setModelName] = useState(settings.ollamaModel || "llama3.2");
   const [ollamaStatus, setOllamaStatus] = useState<any>(null);
   const [checkingOllama, setCheckingOllama] = useState(false);
+  const [appPaths, setAppPaths] = useState({ dataDir: "", dbPath: "", vaultPath: "" });
+  const [migrationStatus, setMigrationStatus] = useState<string | null>(null);
+
+  // Restore confirmation modal
+  const [restoreModalOpen, setRestoreModalOpen] = useState(false);
+  const [pendingArchive, setPendingArchive] = useState<any>(null);
+
+  useEffect(() => {
+    localRepository.getAppPaths().then(setAppPaths);
+  }, []);
 
   const handleSaveAiSettings = async () => {
     await localRepository.updateSettings({
@@ -1607,42 +1588,64 @@ function SettingsView({
     }
   };
 
-  const handleExportBackup = async () => {
-    const archive = await localRepository.exportBackupArchive();
-    const blob = new Blob([JSON.stringify(archive, null, 2)], {
-      type: "application/json",
-    });
+  const handleExportFullBackup = async () => {
+    const archive = await localRepository.exportFullBackupArchive();
+    const blob = new Blob([JSON.stringify(archive, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `careeros-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `careeros-full-archive-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success("Local backup archive downloaded.");
+    toast.success("Full Backup Archive (Database + Vault Attachments) exported.");
   };
 
-  const handleImportBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleExportDataOnlyBackup = async () => {
+    const archive = await localRepository.exportDataOnlyBackupArchive();
+    const blob = new Blob([JSON.stringify(archive, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `careeros-data-only-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Data-Only JSON Export downloaded (Vault attachments excluded).");
+  };
+
+  const handleSelectRestoreFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (
-      !window.confirm(
-        "Are you sure you want to restore from this backup archive? Your current local data will be replaced."
-      )
-    ) {
-      return;
-    }
     const reader = new FileReader();
-    reader.onload = async (event) => {
+    reader.onload = (event) => {
       try {
         const parsed = JSON.parse(event.target?.result as string);
-        await localRepository.importBackupArchive(parsed);
-        toast.success("Workspace successfully restored from local backup archive!");
-        refresh();
+        setPendingArchive(parsed);
+        setRestoreModalOpen(true);
       } catch (err: any) {
-        toast.error("Failed to parse local backup archive: " + err.message);
+        toast.error("Invalid backup file: " + err.message);
       }
     };
     reader.readAsText(file);
+  };
+
+  const handleConfirmRestore = async () => {
+    if (!pendingArchive) return;
+    try {
+      const res = await localRepository.importBackupArchive(pendingArchive, true);
+      toast.success(res.message);
+      setRestoreModalOpen(false);
+      setPendingArchive(null);
+      refresh();
+    } catch (err: any) {
+      toast.error("Restore failed: " + err.message);
+    }
+  };
+
+  const handleTriggerMigrationCheck = async () => {
+    const res = await localRepository.checkAndPerformMigration();
+    setMigrationStatus(res.message);
+    toast.info(res.message);
+    refresh();
   };
 
   const handleOpenVault = async () => {
@@ -1654,7 +1657,7 @@ function SettingsView({
         toast.error("Failed to open vault folder: " + err.message);
       }
     } else {
-      toast.info("Vault directory is managed at %APPDATA%/com.careeros.desktop/vault/");
+      toast.info("Vault directory is managed locally in AppData.");
     }
   };
 
@@ -1663,57 +1666,70 @@ function SettingsView({
       <PageTitle
         eyebrow="System & storage"
         title="Settings"
-        description="Manage local SQLite persistence, document vault, local backup archives, and optional local Ollama AI."
+        description="Manage typed local SQLite persistence, document vault, safe backup archives, and offline AI."
       />
 
       <div className="settings-grid">
         <section className="settings-card">
-          <CardHeading icon={<Database size={18} />} title="Data & Local Vault" />
+          <CardHeading icon={<Database size={18} />} title="Canonical SQLite Database & Vault" />
           <div className="privacy-notice">
-            <b>100% Offline & Private:</b> Your profile, roadmap, tasks, applications, and documents are stored in local SQLite on this PC. No cloud telemetry or servers are used.
+            <b>100% Offline & Private:</b> Your profile, validation cycles, tasks, applications, and vault attachments are stored locally. Zero remote telemetry.
           </div>
 
           <div>
-            <span className="text-xs text-slate-500 block mb-1">Local Database Location</span>
-            <code className="code-pill">%APPDATA%\com.careeros.desktop\careeros.db</code>
+            <span className="text-xs text-slate-500 block mb-1">Canonical SQLite Database Path</span>
+            <code className="code-pill">{appPaths.dbPath || "sqlite:careeros.db"}</code>
           </div>
 
           <div>
-            <span className="text-xs text-slate-500 block mb-1">Document Vault Folder</span>
-            <code className="code-pill">%APPDATA%\com.careeros.desktop\vault\</code>
+            <span className="text-xs text-slate-500 block mb-1">Hardened Document Vault Folder</span>
+            <code className="code-pill">{appPaths.vaultPath || "vault/"}</code>
           </div>
 
           <div className="pt-2 border-t border-slate-100 flex flex-col gap-2.5">
-            <Button onClick={handleOpenVault} variant="outline" className="justify-start gap-2">
+            <Button onClick={handleOpenVault} variant="outline" className="justify-start gap-2 text-xs">
               <FolderOpen size={15} /> Open Local Vault Folder
             </Button>
 
-            <Button onClick={handleExportBackup} variant="outline" className="justify-start gap-2">
-              <Download size={15} /> Export Local Backup Archive (.json)
+            <Button onClick={handleExportFullBackup} variant="outline" className="justify-start gap-2 text-xs">
+              <Download size={15} /> Export Full Archive (Database + Vault Attachments)
+            </Button>
+
+            <Button onClick={handleExportDataOnlyBackup} variant="outline" className="justify-start gap-2 text-xs">
+              <Download size={15} /> Export Data-Only JSON (Records Only)
             </Button>
 
             <label className="cursor-pointer">
               <div className="flex items-center gap-2 px-4 py-2 border border-slate-200 hover:bg-slate-50 rounded-md text-xs font-medium text-slate-700">
-                <Upload size={15} /> Restore from Local Backup Archive (.json)
+                <Upload size={15} /> Restore from Archive (.json)
               </div>
               <input
                 type="file"
                 accept=".json"
-                onChange={handleImportBackup}
+                onChange={handleSelectRestoreFile}
                 className="hidden"
               />
             </label>
           </div>
 
-          <p className="text-[11px] text-amber-800 bg-amber-50 p-2.5 rounded-md border border-amber-200">
-            ⚠️ <b>Privacy Warning:</b> Backup files contain personal data, un-hashed achievement details, and application records. Keep exported backup files in a secure location.
-          </p>
+          <div className="pt-2 border-t border-slate-100">
+            <span className="text-xs text-slate-500 block mb-1">Data Migration Status</span>
+            <div className="flex items-center gap-2">
+              <Badge className="bg-[#e6f6ee] text-[#1b734e] border-0 text-[10px]">
+                {settings.storageMode === "sqlite" ? "Typed SQLite Active" : "Browser Dev Fallback Mode"}
+              </Badge>
+              <Button size="sm" variant="ghost" onClick={handleTriggerMigrationCheck} className="text-xs h-6 px-2">
+                Check Migration
+              </Button>
+            </div>
+            {migrationStatus && <small className="text-[11px] text-slate-500 block mt-1">{migrationStatus}</small>}
+          </div>
         </section>
 
         <section className="settings-card">
           <CardHeading icon={<Sparkles size={18} />} title="Local AI (Ollama)" />
           <div className="privacy-notice">
-            <b>Zero-Cloud Local AI:</b> When enabled, prompt payloads talk exclusively to your local Ollama daemon at <code className="font-mono">http://127.0.0.1:11434</code> via a restricted desktop bridge. No third-party API keys or remote servers are called.
+            <b>Zero-Cloud Local AI:</b> When enabled, prompt payloads talk exclusively to your local Ollama daemon at <code className="font-mono">http://127.0.0.1:11434</code>.
           </div>
 
           <Field label="AI Provider Mode">
@@ -1722,9 +1738,8 @@ function SettingsView({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="disabled">Disabled (100% Offline / Rule-based templates)</SelectItem>
+                <SelectItem value="disabled">Disabled by default (Deterministic offline templates)</SelectItem>
                 <SelectItem value="ollama-local">Local Ollama (127.0.0.1:11434)</SelectItem>
-                <SelectItem value="cloud-optional" disabled>Optional Cloud Provider (Future / Flagged)</SelectItem>
               </SelectContent>
             </Select>
           </Field>
@@ -1767,578 +1782,60 @@ function SettingsView({
           </Button>
         </section>
       </div>
-    </div>
-  );
-}
 
-// 9. PERSONALIZE CHECKLIST MODAL (RISHIK P KUMAR CONTEXT)
-function PersonalizeModal({
-  open,
-  setOpen,
-  profile,
-  settings,
-  refresh,
-}: any) {
-  const [cgpa, setCgpa] = useState(settings.officialCgpa || "7.46");
-  const [hours, setHours] = useState(settings.weeklyHours || 15);
-  const [learningPref, setLearningPref] = useState(
-    settings.learningPreference || "Short English video tutorials and build-first learning"
-  );
-  const [targetRoles, setTargetRoles] = useState(
-    settings.targetRoles?.join(", ") ||
-      "Software Engineer, Backend Developer, Full-Stack Engineer, AI Application Developer, Startup Founder"
-  );
+      {/* RESTORE CONFIRMATION MODAL */}
+      <Dialog open={restoreModalOpen} onOpenChange={setRestoreModalOpen}>
+        <DialogContent className="max-w-md bg-[#fffdf9] border-[#e7e0d4]">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold font-serif text-[#15263f]">
+              Confirm Workspace Restore
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#657084]">
+              Restoring an archive will overwrite your active database records.
+            </DialogDescription>
+          </DialogHeader>
 
-  const handleSavePersonalization = async () => {
-    await localRepository.updateSettings({
-      officialCgpa: cgpa,
-      weeklyHours: Number(hours),
-      learningPreference: learningPref,
-      targetRoles: targetRoles.split(",").map((r: string) => r.trim()).filter(Boolean),
-      personalizeCompleted: true,
-    });
-    toast.success("CareerOS personalized for your goals!");
-    setOpen(false);
-    refresh();
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Personalize CareerOS Checklist</DialogTitle>
-          <DialogDescription>
-            Verify your educational background, placement target roles, and weekly focus budget.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="form-stack">
-          <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1.5">
-            <p className="font-semibold text-slate-800">Pre-seeded Suggestions Verified:</p>
-            <div className="text-slate-600 space-y-1">
-              <div>✓ CMR Institute of Technology, Bengaluru (VTU) · B.E. AI & DS (2028)</div>
-              <div>✓ SGPAs: 7.35, 7.90, 7.10, 7.50 · 1 backlog to clear</div>
-              <div>✓ GitHub: Mr-strom · AtherNex BMSCE Winner · ET/Karnataka/RVCE hackathons</div>
+          {pendingArchive && (
+            <div className="space-y-2 py-2 text-xs bg-[#faf8f4] p-3 rounded-xl border border-[#ece4d8]">
+              <div>
+                <b>Exported At:</b> {new Date(pendingArchive.exportedAt).toLocaleString()}
+              </div>
+              <div>
+                <b>Archive Type:</b>{" "}
+                <Badge className="text-[10px] bg-[#ede8df] text-[#556176] border-0">
+                  {pendingArchive.backupType === "full"
+                    ? "Full Backup (Includes Vault Attachments)"
+                    : "Data-Only Export"}
+                </Badge>
+              </div>
+              <div>
+                <b>Attachments:</b> {pendingArchive.attachments?.length || 0} files included
+              </div>
             </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-[#eee8de]">
+            <Button variant="outline" size="sm" onClick={() => setRestoreModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button size="sm" onClick={handleConfirmRestore} className="bg-[#a23838] hover:bg-[#852a2a] text-white">
+              Confirm & Overwrite Active Data
+            </Button>
           </div>
-
-          <div className="form-two-col">
-            <Field label="Official Current CGPA">
-              <Input value={cgpa} onChange={(e) => setCgpa(e.target.value)} />
-            </Field>
-            <Field label="Weekly Placement Prep Hours">
-              <Input
-                type="number"
-                value={hours}
-                onChange={(e) => setHours(Number(e.target.value))}
-              />
-            </Field>
-          </div>
-
-          <Field label="Target Placement & Career Directions (Comma-separated)">
-            <Input
-              value={targetRoles}
-              onChange={(e) => setTargetRoles(e.target.value)}
-            />
-          </Field>
-
-          <Field label="Learning Preference">
-            <Input
-              value={learningPref}
-              onChange={(e) => setLearningPref(e.target.value)}
-            />
-          </Field>
-
-          <Button onClick={handleSavePersonalization} className="gold-button">
-            <Check size={16} /> Confirm & Activate Profile
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function DraftForm({
-  target,
-  setTarget,
-  onGenerate,
-  loading,
-  aiMode,
-}: {
-  target: any;
-  setTarget: any;
-  onGenerate: () => void;
-  loading: boolean;
-  aiMode: string;
-}) {
-  const isAchievement = target.kind === "achievement";
-  return (
-    <div className="form-stack">
-      <Field label="Target Company">
-        <Input
-          value={target.company}
-          onChange={(e) => setTarget({ ...target, company: e.target.value })}
-          placeholder="Target company (e.g. Amadeus)"
-        />
-      </Field>
-      <Field label="Target Role">
-        <Input
-          value={target.role}
-          onChange={(e) => setTarget({ ...target, role: e.target.value })}
-          placeholder="Target role (e.g. Backend Intern)"
-        />
-      </Field>
-
-      {!isAchievement && (
-        <Field label="Draft Type">
-          <Select value={target.kind} onValueChange={(kind) => setTarget({ ...target, kind })}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="email">Application Email (140-190 words)</SelectItem>
-              <SelectItem value="cover_letter">Cover Letter (260-340 words)</SelectItem>
-            </SelectContent>
-          </Select>
-        </Field>
-      )}
-
-      <div className="draft-warning">
-        <CircleAlert size={16} />
-        <span>
-          {aiMode === "ollama-local"
-            ? "Local Ollama generation uses strictly your stored profile and achievements. Review before handoff."
-            : "Offline rule-based tailoring generates a verified draft from your stored proof. AI is disabled."}
-        </span>
-      </div>
-
-      <Button
-        disabled={!target.company || !target.role || loading}
-        onClick={onGenerate}
-        className="dark-button"
-      >
-        {loading ? <Loader2 className="animate-spin" size={16} /> : <Sparkles size={16} />}
-        {isAchievement ? "Generate Achievement Wording" : "Generate Reviewable Draft"}
-      </Button>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
-function DraftReview({
-  draft,
-  onSave,
-}: {
-  draft: any;
-  onSave: (content: string, subject: string) => void;
-}) {
-  const [content, setContent] = useState(draft.content);
-  const [subject, setSubject] = useState(draft.subject || "");
-  const reviewed = draft.status === "reviewed";
-
-  const handleOpenGmail = () => {
-    if (
-      !window.confirm(
-        "Open a Gmail compose tab with this reviewed draft? CareerOS will NOT send any email automatically."
-      )
-    ) {
-      return;
-    }
-    const url = `https://mail.google.com/mail/?view=cm&fs=1&to=&su=${encodeURIComponent(
-      subject
-    )}&body=${encodeURIComponent(content)}`;
-    window.open(url, "_blank", "noopener,noreferrer");
-  };
-
-  return (
-    <>
-      <DialogHeader>
-        <DialogTitle>Review {draft.kind.replace("_", " ")} Draft</DialogTitle>
-        <DialogDescription>
-          Generated for {draft.company} · {draft.role}. Editable and not sent automatically.
-        </DialogDescription>
-      </DialogHeader>
-
-      <div className="form-stack">
-        {draft.kind !== "achievement" && (
-          <Field label="Subject">
-            <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
-          </Field>
-        )}
-
-        <Field label={draft.kind === "achievement" ? "Suggested Achievement Phrasing" : "Draft Content"}>
-          <Textarea
-            className="draft-editor"
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-          />
-        </Field>
-
-        <div className="review-actions">
-          <Button onClick={() => onSave(content, subject)} className="dark-button">
-            <Check size={16} /> {reviewed ? "Save Reviewed Changes" : "Mark as Reviewed"}
-          </Button>
-
-          {draft.kind === "email" && reviewed && (
-            <Button onClick={handleOpenGmail} className="gold-button">
-              <Send size={16} /> Open in Gmail Compose
-            </Button>
-          )}
-        </div>
-
-        {draft.kind === "email" && (
-          <p className="form-hint">
-            The Gmail button opens a pre-filled browser compose tab upon confirmation. Requires internet access. No email is sent by CareerOS.
-          </p>
-        )}
-      </div>
-    </>
-  );
-}
-
-function MilestoneDialog({ open, setOpen, onSubmit }: any) {
-  const [values, setValues] = useState({
-    title: "",
-    description: "",
-    category: "Placement",
-    targetDate: "",
-    sortOrder: 0,
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add Roadmap Milestone</DialogTitle>
-          <DialogDescription>Create an outcome that your tasks move forward.</DialogDescription>
-        </DialogHeader>
-        <div className="form-stack">
-          <Field label="Milestone">
-            <Input
-              value={values.title}
-              onChange={(e) => setValues({ ...values, title: e.target.value })}
-              placeholder="e.g. Master Graph & Dynamic Programming Patterns"
-            />
-          </Field>
-          <Field label="Category">
-            <Input
-              value={values.category}
-              onChange={(e) => setValues({ ...values, category: e.target.value })}
-            />
-          </Field>
-          <Field label="Target Date">
-            <Input
-              type="date"
-              value={values.targetDate}
-              onChange={(e) => setValues({ ...values, targetDate: e.target.value })}
-            />
-          </Field>
-          <Field label="Definition of Done">
-            <Textarea
-              value={values.description}
-              onChange={(e) => setValues({ ...values, description: e.target.value })}
-            />
-          </Field>
-          <Button
-            disabled={!values.title}
-            onClick={() =>
-              onSubmit({
-                ...values,
-                description: values.description || null,
-                targetDate: values.targetDate ? new Date(values.targetDate).toISOString() : null,
-                status: "not_started",
-                progress: 0,
-              })
-            }
-            className="gold-button"
-          >
-            Add Milestone
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function TaskDialog({ open, setOpen, milestones, onSubmit }: any) {
-  const [values, setValues] = useState({
-    title: "",
-    description: "",
-    priority: "medium",
-    milestoneId: "none",
-    dueDate: "",
-    isTodayFocus: true,
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add Task</DialogTitle>
-          <DialogDescription>Actionable task with clear deliverables.</DialogDescription>
-        </DialogHeader>
-        <div className="form-stack">
-          <Field label="Task Title">
-            <Input
-              value={values.title}
-              onChange={(e) => setValues({ ...values, title: e.target.value })}
-              placeholder="e.g. Solve 3 sliding-window problems"
-            />
-          </Field>
-          <Field label="Roadmap Milestone">
-            <Select
-              value={values.milestoneId}
-              onValueChange={(milestoneId) => setValues({ ...values, milestoneId })}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">Not linked yet</SelectItem>
-                {milestones.map((m: any) => (
-                  <SelectItem value={String(m.id)} key={m.id}>
-                    {m.title}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <div className="form-two-col">
-            <Field label="Due Date">
-              <Input
-                type="date"
-                value={values.dueDate}
-                onChange={(e) => setValues({ ...values, dueDate: e.target.value })}
-              />
-            </Field>
-            <Field label="Priority">
-              <Select
-                value={values.priority}
-                onValueChange={(priority) => setValues({ ...values, priority })}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="low">Low</SelectItem>
-                  <SelectItem value="medium">Medium</SelectItem>
-                  <SelectItem value="high">High</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
-          </div>
-          <Field label="Notes">
-            <Textarea
-              value={values.description}
-              onChange={(e) => setValues({ ...values, description: e.target.value })}
-            />
-          </Field>
-          <Button
-            disabled={!values.title}
-            onClick={() =>
-              onSubmit({
-                title: values.title,
-                description: values.description || null,
-                priority: values.priority,
-                status: "todo",
-                milestoneId: values.milestoneId === "none" ? null : Number(values.milestoneId),
-                dueDate: values.dueDate ? new Date(values.dueDate).toISOString() : null,
-                isTodayFocus: values.isTodayFocus,
-              })
-            }
-            className="gold-button"
-          >
-            Add Task
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function ApplicationDialog({ open, setOpen, onSubmit }: any) {
-  const [values, setValues] = useState({
-    company: "",
-    role: "",
-    location: "Bengaluru, India",
-    status: "applied",
-    deadline: "",
-    notes: "",
-    contactEmail: "",
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add Target Company</DialogTitle>
-          <DialogDescription>Track opportunities before deadlines pass.</DialogDescription>
-        </DialogHeader>
-        <div className="form-stack">
-          <div className="form-two-col">
-            <Field label="Company">
-              <Input
-                value={values.company}
-                onChange={(e) => setValues({ ...values, company: e.target.value })}
-              />
-            </Field>
-            <Field label="Role">
-              <Input
-                value={values.role}
-                onChange={(e) => setValues({ ...values, role: e.target.value })}
-              />
-            </Field>
-          </div>
-          <div className="form-two-col">
-            <Field label="Location">
-              <Input
-                value={values.location}
-                onChange={(e) => setValues({ ...values, location: e.target.value })}
-              />
-            </Field>
-            <Field label="Deadline">
-              <Input
-                type="date"
-                value={values.deadline}
-                onChange={(e) => setValues({ ...values, deadline: e.target.value })}
-              />
-            </Field>
-          </div>
-          <Field label="Status">
-            <Select
-              value={values.status}
-              onValueChange={(status) => setValues({ ...values, status })}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(columnMeta).map(([val, item]) => (
-                  <SelectItem value={val} key={val}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field label="Notes">
-            <Textarea
-              value={values.notes}
-              onChange={(e) => setValues({ ...values, notes: e.target.value })}
-              placeholder="Eligibility criteria, test patterns, contact email..."
-            />
-          </Field>
-          <Button
-            disabled={!values.company || !values.role}
-            onClick={() =>
-              onSubmit({
-                ...values,
-                deadline: values.deadline ? new Date(values.deadline).toISOString() : null,
-              })
-            }
-            className="gold-button"
-          >
-            Add to Pipeline
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function AchievementDialog({ open, setOpen, onSubmit }: any) {
-  const [values, setValues] = useState({
-    title: "",
-    organization: "",
-    type: "hackathon_win",
-    achievedAt: "",
-    description: "",
-    impact: "",
-    skillsJson: '["Python", "TypeScript"]',
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Capture Career Proof</DialogTitle>
-          <DialogDescription>Record the specifics that make your achievement credible.</DialogDescription>
-        </DialogHeader>
-        <div className="form-stack">
-          <Field label="Achievement Title">
-            <Input
-              value={values.title}
-              onChange={(e) => setValues({ ...values, title: e.target.value })}
-              placeholder="e.g. AtherNex BMSCE Hackathon Winner"
-            />
-          </Field>
-          <div className="form-two-col">
-            <Field label="Organization / Event">
-              <Input
-                value={values.organization}
-                onChange={(e) => setValues({ ...values, organization: e.target.value })}
-              />
-            </Field>
-            <Field label="Type">
-              <Select
-                value={values.type}
-                onValueChange={(type) => setValues({ ...values, type })}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="hackathon_win">Hackathon Win</SelectItem>
-                  <SelectItem value="hackathon_participation">Hackathon Participation</SelectItem>
-                  <SelectItem value="certificate">Certificate</SelectItem>
-                  <SelectItem value="project">Flagship Project</SelectItem>
-                  <SelectItem value="leadership">Leadership</SelectItem>
-                  <SelectItem value="other">Other</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
-          </div>
-          <Field label="Date">
-            <Input
-              type="date"
-              value={values.achievedAt}
-              onChange={(e) => setValues({ ...values, achievedAt: e.target.value })}
-            />
-          </Field>
-          <Field label="What did you build/contribute?">
-            <Textarea
-              value={values.description}
-              onChange={(e) => setValues({ ...values, description: e.target.value })}
-            />
-          </Field>
-          <Field label="Outcome or Impact">
-            <Textarea
-              value={values.impact}
-              onChange={(e) => setValues({ ...values, impact: e.target.value })}
-            />
-          </Field>
-          <Button
-            disabled={!values.title}
-            onClick={() =>
-              onSubmit({
-                ...values,
-                achievedAt: values.achievedAt ? new Date(values.achievedAt).toISOString() : null,
-              })
-            }
-            className="gold-button"
-          >
-            Save Proof Record
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
+// ----------------------------------------------------
+// Reusable UI Helpers
+// ----------------------------------------------------
 function PageTitle({ eyebrow, title, description, action }: any) {
   return (
     <header className="page-title">
       <div>
-        <p className="eyebrow">{eyebrow}</p>
+        <span className="eyebrow">{eyebrow}</span>
         <h1>{title}</h1>
         <p>{description}</p>
       </div>
@@ -2359,23 +1856,23 @@ function CardHeading({ icon, title, action }: any) {
   );
 }
 
-function MetricCard({ icon, label, value, detail, tone }: any) {
+function MetricCard({ icon, label, value, detail, tone = "blue" }: any) {
   return (
-    <article className={`metric-card ${tone}`}>
+    <div className={`metric-card ${tone}`}>
       <div className="metric-icon">{icon}</div>
       <span>{label}</span>
       <strong>{value}</strong>
       <small>{detail}</small>
-    </article>
+    </div>
   );
 }
 
 function Field({ label, children }: any) {
   return (
-    <label className="field">
+    <div className="field">
       <span>{label}</span>
       {children}
-    </label>
+    </div>
   );
 }
 
@@ -2393,8 +1890,342 @@ function EmptyState({ icon, title, description, action }: any) {
 function LoadingView() {
   return (
     <div className="loading-view">
-      <Loader2 className="animate-spin" size={28} />
+      <Loader2 className="animate-spin" size={24} />
       <span>Loading private workspace...</span>
     </div>
+  );
+}
+
+function DraftForm({ target, setTarget, onGenerate, loading, aiMode }: any) {
+  return (
+    <div className="form-stack">
+      <div className="form-two-col">
+        <Field label="Target Company">
+          <Input
+            value={target.company}
+            onChange={(e) => setTarget({ ...target, company: e.target.value })}
+            placeholder="e.g. Amadeus"
+          />
+        </Field>
+        <Field label="Target Role">
+          <Input
+            value={target.role}
+            onChange={(e) => setTarget({ ...target, role: e.target.value })}
+            placeholder="e.g. Backend Intern"
+          />
+        </Field>
+      </div>
+
+      <Field label="Draft Kind">
+        <Select value={target.kind} onValueChange={(val: any) => setTarget({ ...target, kind: val })}>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="email">Application Email</SelectItem>
+            <SelectItem value="cover_letter">Cover Letter</SelectItem>
+            <SelectItem value="achievement">Achievement Phrasing</SelectItem>
+          </SelectContent>
+        </Select>
+      </Field>
+
+      <div className="draft-warning">
+        <AlertCircle size={16} />
+        <span>
+          Grounded strictly in your verified facts. Draft will be created in review state.
+        </span>
+      </div>
+
+      <Button onClick={onGenerate} disabled={loading} className="gold-button justify-self-start">
+        {loading ? <Loader2 className="animate-spin" size={15} /> : <Sparkles size={15} />}
+        <span>Generate Draft for Review</span>
+      </Button>
+    </div>
+  );
+}
+
+function DraftReview({ draft, onSave }: any) {
+  const [content, setContent] = useState(draft.content || "");
+  const [subject, setSubject] = useState(draft.subject || "");
+
+  return (
+    <div className="form-stack">
+      {draft.kind === "email" && (
+        <Field label="Email Subject Line">
+          <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
+        </Field>
+      )}
+
+      <Field label="Draft Body (Editable)">
+        <Textarea
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          className="draft-editor"
+        />
+      </Field>
+
+      <div className="review-actions">
+        <Button onClick={() => onSave(content, subject)} className="gold-button">
+          <Check size={16} /> Save & Mark Reviewed
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function MilestoneDialog({ open, setOpen, onSubmit }: any) {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("Placement");
+  const [targetDate, setTargetDate] = useState("");
+
+  const handleSubmit = () => {
+    if (!title.trim()) return;
+    onSubmit({
+      title: title.trim(),
+      description: description.trim() || null,
+      category,
+      status: "not_started",
+      progress: 0,
+      targetDate: targetDate || null,
+      sortOrder: 1,
+    });
+    setTitle("");
+    setDescription("");
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Add Roadmap Milestone</DialogTitle>
+          <DialogDescription>Define a core career goal.</DialogDescription>
+        </DialogHeader>
+        <div className="form-stack">
+          <Field label="Title">
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+          </Field>
+          <Field label="Category">
+            <Select value={category} onValueChange={setCategory}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Placement">Placement Core</SelectItem>
+                <SelectItem value="Academics">Academics</SelectItem>
+                <SelectItem value="Projects">Projects & AI</SelectItem>
+                <SelectItem value="Career Proof">Career Proof</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Description">
+            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} />
+          </Field>
+          <Button onClick={handleSubmit} className="gold-button">
+            Create Milestone
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function TaskDialog({ open, setOpen, milestones, onSubmit }: any) {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [priority, setPriority] = useState("medium");
+  const [milestoneId, setMilestoneId] = useState<string>("none");
+  const [dueDate, setDueDate] = useState("");
+  const [isTodayFocus, setIsTodayFocus] = useState(false);
+
+  const handleSubmit = () => {
+    if (!title.trim()) return;
+    onSubmit({
+      title: title.trim(),
+      description: description.trim() || null,
+      priority,
+      status: "todo",
+      milestoneId: milestoneId === "none" ? null : Number(milestoneId),
+      dueDate: dueDate || null,
+      isTodayFocus,
+      focusOrder: 0,
+      rescheduledCount: 0,
+    });
+    setTitle("");
+    setDescription("");
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Add Career Task</DialogTitle>
+          <DialogDescription>Create an actionable task linked to your roadmap.</DialogDescription>
+        </DialogHeader>
+        <div className="form-stack">
+          <Field label="Task Title">
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+          </Field>
+          <Field label="Priority">
+            <Select value={priority} onValueChange={setPriority}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="high">High Priority</SelectItem>
+                <SelectItem value="medium">Medium Priority</SelectItem>
+                <SelectItem value="low">Low Priority</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Link to Milestone">
+            <Select value={milestoneId} onValueChange={setMilestoneId}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No milestone (Independent)</SelectItem>
+                {milestones.map((m: any) => (
+                  <SelectItem key={m.id} value={String(m.id)}>
+                    {m.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Due Date">
+            <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          </Field>
+          <Button onClick={handleSubmit} className="gold-button">
+            Save Task
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ApplicationDialog({ open, setOpen, onSubmit }: any) {
+  const [company, setCompany] = useState("");
+  const [role, setRole] = useState("");
+  const [location, setLocation] = useState("");
+  const [status, setStatus] = useState("applied");
+  const [notes, setNotes] = useState("");
+
+  const handleSubmit = () => {
+    if (!company.trim() || !role.trim()) return;
+    onSubmit({
+      company: company.trim(),
+      role: role.trim(),
+      location: location.trim() || null,
+      status,
+      notes: notes.trim() || null,
+    });
+    setCompany("");
+    setRole("");
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>New Job Application</DialogTitle>
+        </DialogHeader>
+        <div className="form-stack">
+          <Field label="Company">
+            <Input value={company} onChange={(e) => setCompany(e.target.value)} />
+          </Field>
+          <Field label="Role">
+            <Input value={role} onChange={(e) => setRole(e.target.value)} />
+          </Field>
+          <Field label="Location">
+            <Input value={location} onChange={(e) => setLocation(e.target.value)} />
+          </Field>
+          <Field label="Initial Status">
+            <Select value={status} onValueChange={setStatus}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="applied">Applied</SelectItem>
+                <SelectItem value="test">Test</SelectItem>
+                <SelectItem value="interview">Interview</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Button onClick={handleSubmit} className="gold-button">
+            Add to Pipeline
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AchievementDialog({ open, setOpen, onSubmit }: any) {
+  const [title, setTitle] = useState("");
+  const [type, setType] = useState("hackathon_win");
+  const [organization, setOrganization] = useState("");
+  const [description, setDescription] = useState("");
+  const [impact, setImpact] = useState("");
+
+  const handleSubmit = () => {
+    if (!title.trim()) return;
+    onSubmit({
+      title: title.trim(),
+      type,
+      organization: organization.trim() || null,
+      description: description.trim() || null,
+      impact: impact.trim() || null,
+      skillsJson: "[]",
+      evidenceState: "verified-by-user",
+      verifiedByUser: true,
+      includedInResume: true,
+      includedInAi: true,
+    });
+    setTitle("");
+    setDescription("");
+    setImpact("");
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Add Verified Achievement</DialogTitle>
+        </DialogHeader>
+        <div className="form-stack">
+          <Field label="Achievement Title">
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+          </Field>
+          <Field label="Category Type">
+            <Select value={type} onValueChange={setType}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="hackathon_win">Hackathon Winner</SelectItem>
+                <SelectItem value="hackathon_participation">Hackathon Finalist / Participant</SelectItem>
+                <SelectItem value="certificate">Certificate</SelectItem>
+                <SelectItem value="project">Project Proof</SelectItem>
+                <SelectItem value="leadership">Leadership</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Organization / Host">
+            <Input value={organization} onChange={(e) => setOrganization(e.target.value)} />
+          </Field>
+          <Field label="Description">
+            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} />
+          </Field>
+          <Field label="Demonstrated Impact">
+            <Input value={impact} onChange={(e) => setImpact(e.target.value)} />
+          </Field>
+          <Button onClick={handleSubmit} className="gold-button">
+            Save Verified Proof
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
