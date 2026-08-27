@@ -36,8 +36,8 @@ export default function OnboardingModal({
 }: OnboardingModalProps) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
 
-  // Suggested pre-fills with explicit verification toggles
-  const [verifiedCollege, setVerifiedCollege] = useState(true);
+  // Suggested pre-fills with explicit verification toggles (All default to unverified)
+  const [verifiedCollege, setVerifiedCollege] = useState(false);
   const [college, setCollege] = useState(
     profile?.college || "CMR Institute of Technology, Bengaluru (VTU-affiliated)"
   );
@@ -52,7 +52,7 @@ export default function OnboardingModal({
   const [sgpa3, setSgpa3] = useState("7.10");
   const [sgpa4, setSgpa4] = useState("7.50");
   const [backlogs, setBacklogs] = useState(profile?.backlogsCount ?? 1);
-  const [verifiedSgpa, setVerifiedSgpa] = useState(true);
+  const [verifiedSgpa, setVerifiedSgpa] = useState(false);
 
   // Mandatory user-entered fields (NOT pre-filled as facts)
   const [fullName, setFullName] = useState(profile?.fullName || "Rishik P Kumar");
@@ -62,13 +62,13 @@ export default function OnboardingModal({
   const [officialCgpa, setOfficialCgpa] = useState("");
 
   // Evidence items
-  const [verifiedGithub, setVerifiedGithub] = useState(true);
+  const [verifiedGithub, setVerifiedGithub] = useState(false);
   const [githubUrl, setGithubUrl] = useState(profile?.githubUrl || "https://github.com/Mr-strom");
 
-  const [verifiedAtherNex, setVerifiedAtherNex] = useState(true);
-  const [verifiedEtHackathon, setVerifiedEtHackathon] = useState(true);
-  const [verifiedDatathon, setVerifiedDatathon] = useState(true);
-  const [verifiedRvce, setVerifiedRvce] = useState(true);
+  const [verifiedAtherNex, setVerifiedAtherNex] = useState(false);
+  const [verifiedEtHackathon, setVerifiedEtHackathon] = useState(false);
+  const [verifiedDatathon, setVerifiedDatathon] = useState(false);
+  const [verifiedRvce, setVerifiedRvce] = useState(false);
 
   // Directions & Availability
   const [weekdayHours, setWeekdayHours] = useState(profile?.weekdayHours || 4);
@@ -133,8 +133,27 @@ export default function OnboardingModal({
 
     try {
       const saved = await localRepository.saveProfile(updatedProfileData);
+
+      // Update matching achievements based on explicit user verification
+      const allAchievements = await localRepository.getAchievements();
+      for (const a of allAchievements) {
+        let isVerified = false;
+        if (a.title.includes("AtherNex")) isVerified = verifiedAtherNex;
+        else if (a.title.includes("ET Hackathon") || a.title.includes("Economic Times")) isVerified = verifiedEtHackathon;
+        else if (a.title.includes("Datathon")) isVerified = verifiedDatathon;
+        else if (a.title.includes("RVCE")) isVerified = verifiedRvce;
+
+        await localRepository.updateAchievement(a.id, {
+          evidenceState: isVerified ? "verified-by-user" : "unverified",
+          verifiedByUser: isVerified,
+          includedInResume: isVerified,
+          includedInAi: isVerified,
+        });
+      }
+
       await localRepository.updateSettings({
         onboardingCompleted: true,
+        personalizeCompleted: true,
         officialCgpa: officialCgpa.trim(),
         weeklyHours: Number(weekdayHours) * 5 + Number(weekendHours) * 2,
         learningPreference: learningStyle,

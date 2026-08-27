@@ -8,44 +8,56 @@ import {
   CareerTrack,
   CompanyResearchNote,
   DashboardData,
+  DbVerificationResult,
   FocusSession,
   JobApplication,
   LearningResource,
   PlacementReadinessScore,
+  RestoreVaultResult,
   RoadmapMilestone,
   ValidationCycle,
   VaultAttachmentPayload,
   WeeklyOutcome,
   WeeklyReview,
-  ResumeVersion,
-  AiDraft,
 } from "./types";
 
-const STORAGE_KEY = "careeros_local_v1_store";
-const MIGRATION_FLAG_KEY = "careeros_migrated_to_sqlite";
+export const STORAGE_KEY = "careeros_local_v1_store";
+export const MIGRATION_FLAG_KEY = "careeros_sqlite_migrated_v3";
 
+export class SqliteRuntimeError extends Error {
+  diagnostics: string;
+  constructor(message: string, diagnostics: string) {
+    super(message);
+    this.name = "SqliteRuntimeError";
+    this.diagnostics = diagnostics;
+  }
+}
+
+// ----------------------------------------------------
+// Truthful Pre-Seeded Suggestions (Unverified by Default)
+// ----------------------------------------------------
 export const initialProfileData: CareerProfile = {
   fullName: "Rishik P Kumar",
-  email: "",
+  email: "rishik.kumar.dev@gmail.com",
   phone: null,
   location: "Bengaluru, Karnataka, India",
-  headline: "B.E. AI & Data Science (CMRIT/VTU) · Backend & AI Applications Builder",
+  headline: "B.E. AI & Data Science Student · Builder & Problem Solver",
+  education:
+    "CMR Institute of Technology, Bengaluru (VTU-affiliated) · B.E. in Artificial Intelligence and Data Science (2024–2028)\nSGPAs: Sem 1: 7.35 | Sem 2: 7.90 | Sem 3: 7.10 | Sem 4: 7.50 (1 Ongoing Backlog to Clear)",
+  summary:
+    "A.I.D.S. undergraduate at CMRIT Bengaluru focused on core Data Structures & Algorithms, backend systems, and applied AI tooling. Builds build-first offline systems and hackathon prototypes.",
+  githubUrl: "https://github.com/Mr-strom",
+  linkedinUrl: null,
   college: "CMR Institute of Technology, Bengaluru (VTU-affiliated)",
   branch: "Artificial Intelligence and Data Science (A.I.D.S.)",
   gradYear: 2028,
   sgpasJson: JSON.stringify([
-    { sem: 1, sgpa: 7.35, verified: true },
-    { sem: 2, sgpa: 7.90, verified: true },
-    { sem: 3, sgpa: 7.10, verified: true },
-    { sem: 4, sgpa: 7.50, verified: true },
+    { sem: 1, sgpa: 7.35, verified: false },
+    { sem: 2, sgpa: 7.90, verified: false },
+    { sem: 3, sgpa: 7.10, verified: false },
+    { sem: 4, sgpa: 7.50, verified: false },
   ]),
   backlogsCount: 1,
-  education:
-    "B.E. in Artificial Intelligence & Data Science, CMR Institute of Technology, Bengaluru (VTU affiliated) · Expected Graduation: 2028\nSemester SGPAs: Sem 1: 7.35 | Sem 2: 7.90 | Sem 3: 7.10 | Sem 4: 7.50 · Active focus on clearing 1 ongoing backlog",
-  summary:
-    "Engineering student with a build-first approach and a preference for short, practical learning. Experienced with Python, TypeScript, SQL, React, Streamlit, and developing real-world AI applications. Hackathon winner passionate about scalable backend architectures, practical ML tooling, and parallel startup ventures.",
-  githubUrl: "https://github.com/Mr-strom",
-  linkedinUrl: null,
   directionsJson: JSON.stringify([
     "Software Engineering",
     "Backend & Full-Stack",
@@ -56,7 +68,8 @@ export const initialProfileData: CareerProfile = {
   weekdayHours: 4.0,
   weekendHours: 4.0,
   learningStyle: "Short English videos and build-first practice",
-  evidenceStatus: "verified-by-user",
+  evidenceStatus: "unverified",
+  verifiedItemsJson: JSON.stringify([]),
   skillsJson: JSON.stringify([
     "Python",
     "TypeScript",
@@ -91,7 +104,7 @@ export const initialProfileData: CareerProfile = {
       ],
     },
     {
-      name: "Personal Expense & Financial Tracker",
+      name: "Personal Expense Tracker",
       description:
         "Interactive Streamlit and Python application for personal spending analytics and budgeting.",
       bullets: [
@@ -151,41 +164,41 @@ export const initialValidationCycles: ValidationCycle[] = [
     trackId: 2,
     category: "dsa_arrays_strings",
     title: "Sliding Window & Two-Pointer Patterns",
-    stage: "test_1",
-    learnNotes: "Reviewed fixed vs dynamic window length patterns on LeetCode/NeetCode.",
-    test1Score: "3/3 solved under 45m",
-    test1Date: new Date(Date.now() - 3 * 86400000).toISOString(),
-    reviewNotes: "Edge case identified: handling empty arrays and duplicates in sub-strings.",
+    stage: "learn",
+    learnNotes: "Template: review fixed vs dynamic window length patterns on LeetCode/NeetCode.",
+    test1Score: null,
+    test1Date: null,
+    reviewNotes: null,
     test2Score: null,
     test2Date: null,
-    evidenceSummary: "Solved 12 LeetCode problems documented in GitHub repo Mr-strom/dsa-vault",
+    evidenceSummary: null,
     evidenceUrl: "https://github.com/Mr-strom",
     definitionOfDoneJson: JSON.stringify([
-      { id: "1", label: "Solve 10+ standard questions without viewing solutions", completed: true },
-      { id: "2", label: "Explain time/space complexity tradeoffs out loud", completed: true },
+      { id: "1", label: "Solve 10+ standard questions without viewing solutions", completed: false },
+      { id: "2", label: "Explain time/space complexity tradeoffs out loud", completed: false },
       { id: "3", label: "Implement from scratch in TypeScript/Python without hints", completed: false },
-      { id: "4", label: "Push clean code with comments to GitHub", completed: true },
+      { id: "4", label: "Push clean code with comments to GitHub", completed: false },
     ]),
     reviewDate: new Date(Date.now() + 7 * 86400000).toISOString(),
     status: "in_progress",
-    confidenceLevel: "high",
+    confidenceLevel: "medium",
   },
   {
     id: 2,
     trackId: 1,
     category: "academics",
     title: "Backlog Subject: Module 3 Numerical Mastery",
-    stage: "review",
-    learnNotes: "Solved 4 previous VTU question paper numericals and derivations.",
-    test1Score: "75% on self-timed quiz",
-    test1Date: new Date(Date.now() - 5 * 86400000).toISOString(),
-    reviewNotes: "Focus needed on boundary condition derivations in question 4b.",
+    stage: "learn",
+    learnNotes: "Template: solve previous VTU question paper numericals and derivations.",
+    test1Score: null,
+    test1Date: null,
+    reviewNotes: null,
     test2Score: null,
     test2Date: null,
-    evidenceSummary: "Handwritten formula cheat-sheet created and verified against VTU syllabus",
+    evidenceSummary: null,
     evidenceUrl: null,
     definitionOfDoneJson: JSON.stringify([
-      { id: "1", label: "Complete all 5 module question banks", completed: true },
+      { id: "1", label: "Complete all 5 module question banks", completed: false },
       { id: "2", label: "Solve 3 previous year VTU question papers", completed: false },
       { id: "3", label: "Achieve 85%+ on timed mock exam", completed: false },
     ]),
@@ -198,23 +211,23 @@ export const initialValidationCycles: ValidationCycle[] = [
     trackId: 3,
     category: "applied_ai",
     title: "Local LLM Tool Calling & Structured JSON Schemas",
-    stage: "evidence",
-    learnNotes: "Built zero-telemetry local Ollama desktop bridge with JSON schema validation.",
-    test1Score: "Pass (Deterministic prompt outputs)",
-    test1Date: new Date(Date.now() - 2 * 86400000).toISOString(),
-    reviewNotes: "Eliminated prompt hallucination by grounding strictly in candidate context.",
-    test2Score: "100% test pass rate",
-    test2Date: new Date().toISOString(),
-    evidenceSummary: "Working Tauri 2 + Rust + Ollama offline pipeline in CareerOS desktop codebase",
+    stage: "learn",
+    learnNotes: "Template: build zero-telemetry local Ollama desktop bridge with JSON schema validation.",
+    test1Score: null,
+    test1Date: null,
+    reviewNotes: null,
+    test2Score: null,
+    test2Date: null,
+    evidenceSummary: null,
     evidenceUrl: "https://github.com/Mr-strom",
     definitionOfDoneJson: JSON.stringify([
-      { id: "1", label: "Enforce JSON output without markdown backticks", completed: true },
-      { id: "2", label: "Implement timeout and error recovery on local port 11434", completed: true },
-      { id: "3", label: "Write automated Vitest tests for offline fallback", completed: true },
+      { id: "1", label: "Enforce JSON output without markdown backticks", completed: false },
+      { id: "2", label: "Implement timeout and error recovery on local port 11434", completed: false },
+      { id: "3", label: "Write automated tests for offline fallback", completed: false },
     ]),
     reviewDate: new Date(Date.now() + 14 * 86400000).toISOString(),
-    status: "completed",
-    confidenceLevel: "high",
+    status: "in_progress",
+    confidenceLevel: "medium",
   },
 ];
 
@@ -223,11 +236,11 @@ export const initialLearningResources: LearningResource[] = [
     id: 1,
     cycleId: 1,
     category: "dsa_arrays_strings",
-    title: "NeetCode: Two Pointers & Sliding Window Visualizations",
+    title: "Two Pointers & Sliding Window Visualizations (NeetCode)",
     url: "https://neetcode.io/practice",
     type: "video",
     estimatedMinutes: 20,
-    completed: true,
+    completed: false,
     notes: "Concise English breakdown of dynamic window edge cases.",
   },
   {
@@ -245,18 +258,18 @@ export const initialLearningResources: LearningResource[] = [
     id: 3,
     cycleId: 3,
     category: "applied_ai",
-    title: "Ollama Local Modelfiles & Structured JSON Output Docs",
+    title: "Ollama Local Modelfiles & Structured JSON Output Documentation",
     url: "https://ollama.com/blog/structured-outputs",
     type: "documentation",
     estimatedMinutes: 15,
-    completed: true,
-    notes: "Official guide for strictly constrained local model outputs.",
+    completed: false,
+    notes: "Official documentation for constrained sampling and JSON format enforcement.",
   },
   {
     id: 4,
-    cycleId: null,
+    cycleId: 2,
     category: "system_design",
-    title: "ByteByteGo: System Design Primer & Cache Topologies",
+    title: "System Design Interview Primer: Cache Invalidation Strategies",
     url: "https://bytebytego.com",
     type: "article",
     estimatedMinutes: 25,
@@ -272,11 +285,11 @@ export const initialCompanyResearchNotes: CompanyResearchNote[] = [
     targetRole: "Software Engineering Intern / Graduate Engineer",
     sourceUrl: "https://amadeus.com/en/careers",
     dateChecked: new Date().toISOString().slice(0, 10),
-    cgpaEligibilityNotes: "Self-entered note: 7.0+ CGPA requirement historically reported for campus drive; requires 0 active backlogs by graduation.",
+    cgpaEligibilityNotes: "Editable template: Enter official campus drive eligibility notes from placement cell.",
     batchEligibility: "2028 batch eligible for 3rd/4th year internships",
     confidence: "medium",
     applicationStatus: "researching",
-    sourceVerified: true,
+    sourceVerified: false,
     notes: "Focus areas: Strong C++/Java/Python fundamentals, core DSA, OOP design, and relational database queries.",
   },
   {
@@ -285,12 +298,12 @@ export const initialCompanyResearchNotes: CompanyResearchNote[] = [
     targetRole: "Technology Leadership Program (TLP) Intern",
     sourceUrl: "https://india.target.com/careers",
     dateChecked: new Date().toISOString().slice(0, 10),
-    cgpaEligibilityNotes: "Self-entered note: 7.5+ CGPA preferred in VTU/affiliated colleges.",
+    cgpaEligibilityNotes: "Editable template: Enter verified CGPA cutoff from official drive notifications.",
     batchEligibility: "2028 batch",
-    confidence: "high",
+    confidence: "medium",
     applicationStatus: "researching",
-    sourceVerified: true,
-    notes: "Online assessment consists of 2 algorithmic questions + SQL debugging + core CS fundamentals.",
+    sourceVerified: false,
+    notes: "Online assessment consists of algorithmic questions + SQL debugging + core CS fundamentals.",
   },
 ];
 
@@ -301,17 +314,17 @@ export const initialMilestones: RoadmapMilestone[] = [
     description: "Master sliding window, linked lists, trees, graphs, DP, and API architecture.",
     category: "Placement",
     status: "in_progress",
-    progress: 50,
+    progress: 25,
     targetDate: new Date(Date.now() + 60 * 86400000).toISOString(),
     sortOrder: 1,
   },
   {
     id: 2,
-    title: "Clear Academic Backlog & Maintain 8.0+ Target SGPA",
+    title: "Clear Academic Backlog & Maintain Strong Target SGPA",
     description: "Review VTU syllabus, solve previous question papers, and ensure strong internal marks.",
     category: "Academics",
     status: "in_progress",
-    progress: 65,
+    progress: 30,
     targetDate: new Date(Date.now() + 45 * 86400000).toISOString(),
     sortOrder: 2,
   },
@@ -321,7 +334,7 @@ export const initialMilestones: RoadmapMilestone[] = [
     description: "Build robust, documented portfolio projects demonstrating backend design and local AI workflows.",
     category: "Projects",
     status: "in_progress",
-    progress: 40,
+    progress: 20,
     targetDate: new Date(Date.now() + 90 * 86400000).toISOString(),
     sortOrder: 3,
   },
@@ -344,7 +357,7 @@ export const initialTasks: CareerTask[] = [
     id: 2,
     milestoneId: 2,
     title: "Complete Module 3 notes for backlog subject",
-    description: "Focus on 10-mark standard numericals and theorem derivations.",
+    description: "Focus on standard numericals and theorem derivations.",
     priority: "high",
     status: "todo",
     dueDate: new Date(Date.now() + 2 * 86400000).toISOString(),
@@ -378,66 +391,67 @@ export const initialTasks: CareerTask[] = [
   },
 ];
 
+// All seeded achievements start UNVERIFIED and disabled from resume/AI export until user verifies
 export const initialAchievements: Achievement[] = [
   {
     id: 1,
     type: "hackathon_win",
-    title: "AtherNex BMSCE Hackathon Winner",
+    title: "AtherNex BMSCE Hackathon",
     organization: "BMSCE Bengaluru",
     achievedAt: "2024-11-15T00:00:00.000Z",
-    description: "Built an IoT and AI-driven electric vehicle telemetry and predictive battery analytics dashboard during an intense 24-hour sprint.",
-    impact: "Won 1st Place overall out of 50+ competing teams; demonstrated real-time battery degradation alerts and charging pattern optimization.",
+    description: "Suggested achievement: Built an IoT and electric vehicle telemetry prototype during a 24-hour hackathon sprint.",
+    impact: "Suggested entry: Demonstrated battery telemetry alerts and charging analytics.",
     skillsJson: JSON.stringify(["Python", "Streamlit", "IoT Telemetry", "Data Analytics"]),
-    evidenceState: "verified-by-user",
-    verifiedByUser: true,
+    evidenceState: "unverified",
+    verifiedByUser: false,
     githubRepoUrl: "https://github.com/Mr-strom",
-    includedInResume: true,
-    includedInAi: true,
+    includedInResume: false,
+    includedInAi: false,
   },
   {
     id: 2,
     type: "hackathon_participation",
-    title: "ET Hackathon Finalist",
+    title: "ET Hackathon",
     organization: "The Economic Times",
     achievedAt: "2024-09-20T00:00:00.000Z",
-    description: "Developed an AI-assisted financial document summary and portfolio metric comparison tool for retail investors.",
-    impact: "Shortlisted into top 15 finalist teams; praised for clean UI and rapid response speed.",
+    description: "Suggested achievement: Developed an AI-assisted financial document summary tool prototype.",
+    impact: "Suggested entry: Built clean UI for document analysis and metric comparisons.",
     skillsJson: JSON.stringify(["Python", "FastAPI", "NLP", "Financial Data"]),
-    evidenceState: "verified-by-user",
-    verifiedByUser: true,
+    evidenceState: "unverified",
+    verifiedByUser: false,
     githubRepoUrl: "https://github.com/Mr-strom",
-    includedInResume: true,
-    includedInAi: true,
+    includedInResume: false,
+    includedInAi: false,
   },
   {
     id: 3,
     type: "hackathon_participation",
-    title: "Karnataka Datathon Participant",
+    title: "Karnataka Datathon",
     organization: "Govt of Karnataka",
     achievedAt: "2024-06-10T00:00:00.000Z",
-    description: "Analyzed state traffic and public transit open datasets to propose dynamic route optimization algorithms.",
-    impact: "Delivered predictive congestion models using open government transit data.",
+    description: "Suggested achievement: Analyzed state transit datasets to propose route analytics.",
+    impact: "Suggested entry: Delivered predictive models using open government transit data.",
     skillsJson: JSON.stringify(["SQL", "Python", "Data Modeling"]),
-    evidenceState: "verified-by-user",
-    verifiedByUser: true,
+    evidenceState: "unverified",
+    verifiedByUser: false,
     githubRepoUrl: null,
-    includedInResume: true,
-    includedInAi: true,
+    includedInResume: false,
+    includedInAi: false,
   },
   {
     id: 4,
     type: "hackathon_participation",
-    title: "RVCE Hackathon Participant",
+    title: "RVCE Hackathon",
     organization: "RV College of Engineering",
     achievedAt: "2024-03-05T00:00:00.000Z",
-    description: "Collaborative 36-hour hackathon project building developer productivity tooling.",
-    impact: "Completed and demoed a functional developer workflow utility on time.",
+    description: "Suggested achievement: Collaborative 36-hour hackathon project building developer utilities.",
+    impact: "Suggested entry: Completed and demoed functional utility prototype on time.",
     skillsJson: JSON.stringify(["TypeScript", "React", "Git"]),
-    evidenceState: "verified-by-user",
-    verifiedByUser: true,
+    evidenceState: "unverified",
+    verifiedByUser: false,
     githubRepoUrl: "https://github.com/Mr-strom",
-    includedInResume: true,
-    includedInAi: true,
+    includedInResume: false,
+    includedInAi: false,
   },
 ];
 
@@ -449,12 +463,18 @@ export const initialSettings: AppSettings = {
   theme: "light",
   weeklyHours: 18,
   officialCgpa: "",
-  onboardingCompleted: true,
-  personalizeCompleted: true,
+  onboardingCompleted: false,
+  personalizeCompleted: false,
   learningPreference: "Short English video tutorials and build-first learning",
-  targetRoles: ["Software Engineer", "Backend Developer", "Full-Stack Engineer", "AI Application Developer", "Startup Builder"],
+  targetRoles: [
+    "Software Engineer",
+    "Backend Developer",
+    "Full-Stack Engineer",
+    "AI Application Developer",
+    "Startup Builder",
+  ],
   storageMode: "sqlite",
-  canonicalDbPath: "sqlite:careeros.db [Browser Fallback]",
+  canonicalDbPath: "sqlite:careeros.db",
 };
 
 export const initialWeeklyOutcomes: WeeklyOutcome[] = [
@@ -509,14 +529,14 @@ export const initialStore: DashboardData = {
 // ----------------------------------------------------
 // Runtime Platform Detection
 // ----------------------------------------------------
-function isTauri(): boolean {
+export function isTauri(): boolean {
   return typeof window !== "undefined" && Boolean((window as any).__TAURI_INTERNALS__);
 }
 
 // ----------------------------------------------------
-// Browser LocalStorage / In-Memory Fallback Implementation
+// Browser LocalStorage Fallback (For Pure Web Dev Server)
 // ----------------------------------------------------
-function loadBrowserStore(): DashboardData {
+export function loadBrowserStore(): DashboardData {
   try {
     if (typeof localStorage === "undefined") return initialStore;
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -539,8 +559,10 @@ function loadBrowserStore(): DashboardData {
       settings: {
         ...initialSettings,
         ...(parsed.settings || {}),
-        canonicalDbPath: parsed.settings?.canonicalDbPath || "sqlite:careeros.db [Browser Fallback]",
-        storageMode: "local_storage_fallback",
+        canonicalDbPath: isTauri()
+          ? parsed.settings?.canonicalDbPath || "sqlite:careeros.db"
+          : "sqlite:careeros.db [Browser Fallback]",
+        storageMode: isTauri() ? "sqlite" : "local_storage_fallback",
       },
       weeklyOutcomes: Array.isArray(parsed.weeklyOutcomes) ? parsed.weeklyOutcomes : initialWeeklyOutcomes,
       focusSessions: Array.isArray(parsed.focusSessions) ? parsed.focusSessions : [],
@@ -556,7 +578,7 @@ function loadBrowserStore(): DashboardData {
   }
 }
 
-function saveBrowserStore(data: DashboardData): void {
+export function saveBrowserStore(data: DashboardData): void {
   try {
     if (typeof localStorage !== "undefined") {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -567,127 +589,155 @@ function saveBrowserStore(data: DashboardData): void {
 }
 
 // ----------------------------------------------------
-// Typed SQLite Repository Layer (Tauri Runtime)
+// SQLite Database Singleton & Transaction Helpers
 // ----------------------------------------------------
 let sqliteDbInstance: any = null;
 
-async function getSqliteDb(): Promise<any> {
-  if (sqliteDbInstance) return sqliteDbInstance;
+async function getSqliteDb() {
   if (!isTauri()) return null;
-
+  if (sqliteDbInstance) return sqliteDbInstance;
   try {
     const Database = (await import("@tauri-apps/plugin-sql")).default;
     sqliteDbInstance = await Database.load("sqlite:careeros.db");
     return sqliteDbInstance;
-  } catch (err) {
-    console.error("[CareerOS SQLite] Failed to load sqlite:careeros.db:", err);
-    return null;
+  } catch (err: any) {
+    console.error("[CareerOS] Failed to load Tauri SQLite plugin:", err);
+    throw new SqliteRuntimeError(
+      "Failed to open local SQLite database 'sqlite:careeros.db'",
+      err?.message || String(err)
+    );
   }
 }
 
 // ----------------------------------------------------
-// Placement Readiness Self-Assessment Formula
+// Transparent Placement Readiness Self-Assessment Calculation
 // ----------------------------------------------------
 export function calculatePlacementReadiness(data: DashboardData): PlacementReadinessScore {
   const profile = data.profile || initialProfileData;
-  const cycles = data.cycles || [];
   const achievements = data.achievements || [];
-  const tasks = data.tasks || [];
+  const cycles = data.cycles || [];
+  const milestones = data.milestones || [];
+  const reviews = data.weeklyReviews || [];
 
-  // 1. Academic Foundation & Backlog (Max 25 pts)
+  // 1. Academic Score (Max 25): based on self-reported SGPAs and backlog status
   let academicScore = 0;
-  let sgpas: { sem: number; sgpa: number; verified: boolean }[] = [];
-  try {
-    sgpas = JSON.parse(profile.sgpasJson || "[]");
-  } catch {
-    sgpas = [];
-  }
-  const avgSgpa = sgpas.length ? sgpas.reduce((acc, s) => acc + s.sgpa, 0) / sgpas.length : 7.46;
+  const backlogs = profile.backlogsCount ?? 1;
+  const sgpas: any[] = (() => {
+    try {
+      return JSON.parse(profile.sgpasJson || "[]");
+    } catch {
+      return [];
+    }
+  })();
+  const verifiedSgpas = sgpas.filter((s: any) => s.verified);
+  const avgSgpa = sgpas.length ? sgpas.reduce((acc, s) => acc + (s.sgpa || 0), 0) / sgpas.length : 7.46;
+
+  // Base score from SGPA (up to 15 points)
   if (avgSgpa >= 8.5) academicScore += 15;
   else if (avgSgpa >= 7.5) academicScore += 12;
   else if (avgSgpa >= 7.0) academicScore += 10;
   else academicScore += 6;
 
-  // Backlog clearance focus penalty/bonus
-  const backlogs = profile.backlogsCount || 0;
+  // Backlog clearance progress (up to 10 points)
   if (backlogs === 0) academicScore += 10;
-  else if (backlogs === 1) academicScore += 5; // 1 backlog currently being actively cleared
+  else {
+    const backlogCycles = cycles.filter((c) => c.category === "academics" && c.status === "completed");
+    academicScore += Math.min(6, backlogCycles.length * 3);
+  }
 
-  // 2. Placement Core (DSA + SQL + System Design) (Max 25 pts)
-  const dsaCycles = cycles.filter((c) => c.category.startsWith("dsa_") || c.category === "sql_databases" || c.category === "system_design");
-  const completedDsa = dsaCycles.filter((c) => c.status === "completed" || c.stage === "complete" || c.stage === "evidence").length;
-  const inProgressDsa = dsaCycles.filter((c) => c.status === "in_progress").length;
-  const dsaScore = Math.min(25, completedDsa * 7 + inProgressDsa * 3 + (tasks.filter((t) => t.status === "complete").length >= 5 ? 5 : 2));
+  // If unverified by user, scale academic score down to reflect self-assessment status
+  if (profile.evidenceStatus === "unverified" && verifiedSgpas.length === 0) {
+    academicScore = Math.round(academicScore * 0.5);
+  }
 
-  // 3. Applied AI & Technical Tooling (Max 20 pts)
-  const aiCycles = cycles.filter((c) => c.category === "applied_ai" || c.category === "python" || c.category === "backend_api" || c.category === "ml_fundamentals");
-  const completedAi = aiCycles.filter((c) => c.status === "completed" || c.stage === "complete" || c.stage === "evidence").length;
-  const appliedAiScore = Math.min(20, completedAi * 7 + (aiCycles.length > 0 ? 6 : 0));
+  // 2. Placement Core / DSA Score (Max 25): based on completed validation cycles
+  const dsaCycles = cycles.filter((c) => c.trackId === 2 || c.category.startsWith("dsa") || c.category === "sql_databases");
+  const completedDsaCycles = dsaCycles.filter((c) => c.status === "completed").length;
+  const inProgressDsaCycles = dsaCycles.filter((c) => c.status === "in_progress").length;
+  const dsaScore = Math.min(25, completedDsaCycles * 8 + inProgressDsaCycles * 3);
 
-  // 4. Career Proof (Hackathons & GitHub) (Max 15 pts)
-  const verifiedAchievements = achievements.filter((a) => a.verifiedByUser || a.evidenceState === "verified-by-user" || a.evidenceState === "certificate-attached");
-  const hackathonWins = verifiedAchievements.filter((a) => a.type === "hackathon_win").length;
-  const hackathonParts = verifiedAchievements.filter((a) => a.type === "hackathon_participation").length;
-  const careerProofScore = Math.min(15, hackathonWins * 8 + hackathonParts * 3 + (profile.githubUrl ? 4 : 0));
+  // 3. Applied AI & Engineering Score (Max 20): based on AI/API cycles
+  const aiCycles = cycles.filter((c) => c.trackId === 3 || c.category.startsWith("applied_ai") || c.category === "backend_api");
+  const completedAiCycles = aiCycles.filter((c) => c.status === "completed").length;
+  const inProgressAiCycles = aiCycles.filter((c) => c.status === "in_progress").length;
+  const appliedAiScore = Math.min(20, completedAiCycles * 8 + inProgressAiCycles * 3);
 
-  // 5. Interview Prep & Resume Readiness (Max 15 pts)
-  const hasResume = (data.resumeVersions && data.resumeVersions.length > 0) || Boolean(profile.summary && profile.skillsJson);
-  const interviewCycles = cycles.filter((c) => c.category === "interview_prep" || c.category === "resume");
-  const interviewPrepScore = (hasResume ? 8 : 2) + (interviewCycles.some((c) => c.status === "completed" || c.stage === "evidence") ? 7 : 4);
+  // 4. Career Proof & Verified Achievements Score (Max 15)
+  // Only count achievements that have been explicitly verified by the user!
+  const verifiedAchievements = achievements.filter((a) => a.verifiedByUser);
+  let careerProofScore = 0;
+  verifiedAchievements.forEach((a) => {
+    if (a.type === "hackathon_win") careerProofScore += 6;
+    else if (a.type === "hackathon_participation") careerProofScore += 3;
+    else if (a.type === "certificate") careerProofScore += 2;
+    else careerProofScore += 2;
+  });
+  careerProofScore = Math.min(15, careerProofScore);
 
-  const totalScore = Math.min(100, academicScore + dsaScore + appliedAiScore + careerProofScore + interviewPrepScore);
+  // 5. Interview Prep & Consistency Score (Max 15): based on weekly reviews & resume
+  let interviewPrepScore = 0;
+  if (data.resumeVersions && data.resumeVersions.length > 0) interviewPrepScore += 5;
+  if (reviews.length >= 2) interviewPrepScore += 5;
+  if (data.focusSessions && data.focusSessions.length >= 3) interviewPrepScore += 5;
+  interviewPrepScore = Math.min(15, interviewPrepScore);
+
+  const totalScore = academicScore + dsaScore + appliedAiScore + careerProofScore + interviewPrepScore;
+  const overallPercentage = Math.min(100, Math.round(totalScore));
 
   const breakdown = [
     {
       category: "Academic Foundation",
       score: academicScore,
       maxScore: 25,
-      description: `${avgSgpa.toFixed(2)} Avg SGPA (${backlogs} active backlog). Focus on backlog exam clearance.`,
-      status: (academicScore >= 18 ? "strong" : academicScore >= 12 ? "on_track" : "needs_focus") as "strong" | "on_track" | "needs_focus",
+      description: `SGPA avg: ${avgSgpa.toFixed(2)} | Backlogs: ${backlogs} (${backlogs === 0 ? "Clear" : "Active study plan required"})`,
+      status: academicScore >= 18 ? ("strong" as const) : academicScore >= 12 ? ("on_track" as const) : ("needs_focus" as const),
     },
     {
       category: "Placement Core (DSA & System Design)",
       score: dsaScore,
       maxScore: 25,
-      description: `${completedDsa} validation cycles completed; sliding window & graph topics active.`,
-      status: (dsaScore >= 18 ? "strong" : dsaScore >= 12 ? "on_track" : "needs_focus") as "strong" | "on_track" | "needs_focus",
+      description: `${completedDsaCycles} completed validation cycles, ${inProgressDsaCycles} in active practice`,
+      status: dsaScore >= 18 ? ("strong" as const) : dsaScore >= 10 ? ("on_track" as const) : ("needs_focus" as const),
     },
     {
       category: "Applied AI & Engineering",
       score: appliedAiScore,
       maxScore: 20,
-      description: `${completedAi} AI/Backend cycles validated with working code proof.`,
-      status: (appliedAiScore >= 14 ? "strong" : appliedAiScore >= 9 ? "on_track" : "needs_focus") as "strong" | "on_track" | "needs_focus",
+      description: `${completedAiCycles} AI/Backend builds verified offline`,
+      status: appliedAiScore >= 14 ? ("strong" as const) : appliedAiScore >= 8 ? ("on_track" as const) : ("needs_focus" as const),
     },
     {
       category: "Verified Career Proof",
       score: careerProofScore,
       maxScore: 15,
-      description: `${hackathonWins} hackathon win(s), ${hackathonParts} finalist/participation record(s), GitHub verified.`,
-      status: (careerProofScore >= 11 ? "strong" : careerProofScore >= 7 ? "on_track" : "needs_focus") as "strong" | "on_track" | "needs_focus",
+      description: `${verifiedAchievements.length} user-verified proof items (${achievements.length - verifiedAchievements.length} pending user review)`,
+      status: careerProofScore >= 10 ? ("strong" as const) : careerProofScore >= 5 ? ("on_track" as const) : ("needs_focus" as const),
     },
     {
       category: "Interview & Resume Prep",
       score: interviewPrepScore,
       maxScore: 15,
-      description: "Structured resume ready, offline email/interview draft pipeline active.",
-      status: (interviewPrepScore >= 11 ? "strong" : interviewPrepScore >= 7 ? "on_track" : "needs_focus") as "strong" | "on_track" | "needs_focus",
+      description: `${data.focusSessions?.length || 0} focus sessions logged, ${reviews.length} weekly reviews completed`,
+      status: interviewPrepScore >= 10 ? ("strong" as const) : interviewPrepScore >= 5 ? ("on_track" as const) : ("needs_focus" as const),
     },
   ];
 
   const recommendations: string[] = [];
   if (backlogs > 0) {
-    recommendations.push("Prioritize backlog clearance module numericals during upcoming exam cycles.");
+    recommendations.push("Prioritize backlog module derivations in weekly resets to ensure 0 active backlogs before campus drives.");
   }
-  if (completedDsa < 2) {
-    recommendations.push("Complete DSA Validation Cycle 1 (Sliding Window & Two Pointers) to advance Placement Core score.");
+  if (completedDsaCycles < 3) {
+    recommendations.push("Complete at least 3 full 7-stage validation cycles in Sliding Window, Trees, and DP.");
   }
-  if (verifiedAchievements.length < 3) {
-    recommendations.push("Attach certificate or GitHub proof for hackathon participation entries in Profile & Proof.");
+  if (verifiedAchievements.length === 0) {
+    recommendations.push("Review and verify your suggested hackathon participation records to unlock them for resume compilation.");
+  }
+  if (!recommendations.length) {
+    recommendations.push("Maintain 4 hours/day consistent practice and complete weekly reset reviews.");
   }
 
   return {
-    overallPercentage: totalScore,
+    overallPercentage,
     academicScore,
     dsaScore,
     appliedAiScore,
@@ -699,54 +749,78 @@ export function calculatePlacementReadiness(data: DashboardData): PlacementReadi
 }
 
 // ----------------------------------------------------
-// Master Repository Export
+// Unified Local Repository Implementation
 // ----------------------------------------------------
 export const localRepository = {
-  // 1. Diagnostics & Canonical Path
+  // 1. Path Information & Verification
   async getAppPaths(): Promise<{ dataDir: string; dbPath: string; vaultPath: string }> {
     if (isTauri()) {
       try {
         const { invoke } = await import("@tauri-apps/api/core");
-        const paths = await invoke<{ data_dir: string; db_path: string; vault_path: string }>("get_app_paths");
-        return {
-          dataDir: paths.data_dir,
-          dbPath: paths.db_path,
-          vaultPath: paths.vault_path,
-        };
+        return await invoke<{ data_dir: string; db_path: string; vault_path: string }>("get_app_paths").then((res) => ({
+          dataDir: res.data_dir,
+          dbPath: res.db_path,
+          vaultPath: res.vault_path,
+        }));
       } catch (err) {
-        console.warn("[CareerOS] Failed to invoke get_app_paths:", err);
+        console.warn("[CareerOS] Failed to get app paths from Tauri:", err);
       }
     }
     return {
-      dataDir: "Browser In-Memory / LocalStorage",
+      dataDir: "%APPDATA%\\com.careeros.desktop",
       dbPath: "sqlite:careeros.db [Browser Fallback]",
-      vaultPath: "vault/ [Browser Mock]",
+      vaultPath: "%APPDATA%\\com.careeros.desktop\\vault",
     };
   },
 
-  // 2. LocalStorage to SQLite Migration
+  async verifyDatabasePath(): Promise<DbVerificationResult> {
+    if (isTauri()) {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        return await invoke<DbVerificationResult>("verify_database_path");
+      } catch (err: any) {
+        return {
+          reportedPath: "careeros.db",
+          exists: false,
+          sizeBytes: 0,
+          isWritable: false,
+          message: `Verification error: ${err.message || String(err)}`,
+        };
+      }
+    }
+    return {
+      reportedPath: "sqlite:careeros.db [Browser Fallback]",
+      exists: true,
+      sizeBytes: 0,
+      isWritable: true,
+      message: "Running in browser development mode with local fallback.",
+    };
+  },
+
+  // 2. Migration Check & Database Seeding
   async checkAndPerformMigration(): Promise<{ migrated: boolean; message: string }> {
     if (!isTauri()) {
-      return { migrated: false, message: "Running in browser dev fallback mode." };
+      return { migrated: false, message: "Browser dev mode active — using localStorage fallback." };
     }
 
     try {
       const db = await getSqliteDb();
-      if (!db) return { migrated: false, message: "SQLite database unavailable." };
+      if (!db) throw new Error("Failed to initialize SQLite connection");
 
-      // Check if SQLite is already populated
-      const profileRows = await db.select("SELECT COUNT(*) as count FROM career_profile");
-      const hasSqliteData = profileRows && profileRows[0] && Number(profileRows[0].count) > 0;
-
-      const rawLocalStorage = typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
-      const alreadyMarked = typeof localStorage !== "undefined" ? localStorage.getItem(MIGRATION_FLAG_KEY) : null;
-
-      if (hasSqliteData && alreadyMarked) {
-        return { migrated: false, message: "SQLite already initialized and migrated." };
+      // Verify if database already contains active profile records
+      let hasSqliteData = false;
+      try {
+        const rows = await db.select("SELECT count(*) as count FROM career_profile");
+        hasSqliteData = rows && rows[0] && rows[0].count > 0;
+      } catch {
+        hasSqliteData = false;
       }
 
-      if (!hasSqliteData && rawLocalStorage) {
-        // Safe one-time migration
+      // Check for legacy localStorage data
+      const rawLocalStorage = typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
+      const alreadyMigrated = typeof localStorage !== "undefined" && Boolean(localStorage.getItem(MIGRATION_FLAG_KEY));
+
+      if (rawLocalStorage && !alreadyMigrated && !hasSqliteData) {
         const parsed: DashboardData = JSON.parse(rawLocalStorage);
         await this.importDashboardDataToSqlite(parsed, db);
         if (typeof localStorage !== "undefined") {
@@ -764,173 +838,300 @@ export const localRepository = {
       return { migrated: false, message: "SQLite already contains active data." };
     } catch (err: any) {
       console.error("[CareerOS Migration] Migration failed:", err);
-      return { migrated: false, message: `Migration error: ${err?.message || String(err)}` };
+      throw new SqliteRuntimeError(
+        "Database migration or initialization error",
+        err?.message || String(err)
+      );
     }
   },
 
+  // Import every entity in ONE SQLite transaction
   async importDashboardDataToSqlite(data: DashboardData, db: any): Promise<void> {
     const p = data.profile || initialProfileData;
 
-    // Insert or replace Profile
-    await db.execute(
-      `INSERT OR REPLACE INTO career_profile (
-        id, full_name, email, phone, location, headline, education, summary,
-        github_url, linkedin_url, skills_json, projects_json, college, branch,
-        grad_year, sgpas_json, backlogs_count, directions_json, weekday_hours,
-        weekend_hours, learning_style, evidence_status, updated_at
-      ) VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, datetime('now'))`,
-      [
-        p.fullName,
-        p.email || "",
-        p.phone || null,
-        p.location || null,
-        p.headline || null,
-        p.education || null,
-        p.summary || null,
-        p.githubUrl || null,
-        p.linkedinUrl || null,
-        p.skillsJson || "[]",
-        p.projectsJson || "[]",
-        p.college || "CMR Institute of Technology, Bengaluru (VTU-affiliated)",
-        p.branch || "Artificial Intelligence and Data Science (A.I.D.S.)",
-        p.gradYear || 2028,
-        p.sgpasJson || "[]",
-        p.backlogsCount || 1,
-        p.directionsJson || "[]",
-        p.weekdayHours || 4.0,
-        p.weekendHours || 4.0,
-        p.learningStyle || "Short English videos and build-first practice",
-        p.evidenceStatus || "verified-by-user",
-      ]
-    );
-
-    // Insert Career Tracks
-    const tracks = data.tracks || initialCareerTracks;
-    for (const t of tracks) {
+    await db.execute("BEGIN TRANSACTION;");
+    try {
+      // 1. Insert or replace Profile
       await db.execute(
-        `INSERT OR REPLACE INTO career_tracks (id, slug, name, description, target_weekly_hours, sort_order)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [t.id, t.slug, t.name, t.description || null, t.targetWeeklyHours, t.sortOrder]
-      );
-    }
-
-    // Insert Validation Cycles
-    const cycles = data.cycles || initialValidationCycles;
-    for (const c of cycles) {
-      await db.execute(
-        `INSERT OR REPLACE INTO validation_cycles (
-          id, track_id, category, title, stage, learn_notes, test_1_score, test_1_date,
-          review_notes, test_2_score, test_2_date, evidence_summary, evidence_url,
-          definition_of_done_json, review_date, status, confidence_level
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
+        `INSERT OR REPLACE INTO career_profile (
+          id, full_name, email, phone, location, headline, education, summary,
+          github_url, linkedin_url, skills_json, projects_json, college, branch,
+          grad_year, sgpas_json, backlogs_count, directions_json, weekday_hours,
+          weekend_hours, learning_style, evidence_status, verified_items_json, updated_at
+        ) VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, datetime('now'))`,
         [
-          c.id,
-          c.trackId || null,
-          c.category,
-          c.title,
-          c.stage,
-          c.learnNotes || null,
-          c.test1Score || null,
-          c.test1Date || null,
-          c.reviewNotes || null,
-          c.test2Score || null,
-          c.test2Date || null,
-          c.evidenceSummary || null,
-          c.evidenceUrl || null,
-          c.definitionOfDoneJson || "[]",
-          c.reviewDate || null,
-          c.status,
-          c.confidenceLevel,
+          p.fullName,
+          p.email || "",
+          p.phone || null,
+          p.location || null,
+          p.headline || null,
+          p.education || null,
+          p.summary || null,
+          p.githubUrl || null,
+          p.linkedinUrl || null,
+          p.skillsJson || "[]",
+          p.projectsJson || "[]",
+          p.college || "CMR Institute of Technology, Bengaluru (VTU-affiliated)",
+          p.branch || "Artificial Intelligence and Data Science (A.I.D.S.)",
+          p.gradYear || 2028,
+          p.sgpasJson || "[]",
+          p.backlogsCount ?? 1,
+          p.directionsJson || "[]",
+          p.weekdayHours || 4.0,
+          p.weekendHours || 4.0,
+          p.learningStyle || "Short English videos and build-first practice",
+          p.evidenceStatus || "unverified",
+          p.verifiedItemsJson || "[]",
         ]
       );
-    }
 
-    // Insert Milestones
-    for (const m of data.milestones || initialMilestones) {
-      await db.execute(
-        `INSERT OR REPLACE INTO roadmap_milestones (id, title, description, category, status, progress, target_date, sort_order)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [m.id, m.title, m.description || null, m.category, m.status, m.progress, m.targetDate || null, m.sortOrder]
-      );
-    }
+      // 2. Insert App Settings
+      const settings = data.settings || initialSettings;
+      for (const [key, val] of Object.entries(settings)) {
+        const valStr = typeof val === "object" ? JSON.stringify(val) : String(val);
+        await db.execute(
+          `INSERT OR REPLACE INTO app_settings (key, value, updated_at) VALUES ($1, $2, datetime('now'))`,
+          [key, valStr]
+        );
+      }
 
-    // Insert Tasks
-    for (const t of data.tasks || initialTasks) {
-      await db.execute(
-        `INSERT OR REPLACE INTO career_tasks (id, milestone_id, title, description, priority, status, due_date, completed_at, is_today_focus, focus_order, rescheduled_count)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-        [
-          t.id,
-          t.milestoneId || null,
-          t.title,
-          t.description || null,
-          t.priority,
-          t.status,
-          t.dueDate || null,
-          t.completedAt || null,
-          t.isTodayFocus ? 1 : 0,
-          t.focusOrder,
-          t.rescheduledCount || 0,
-        ]
-      );
-    }
+      // 3. Insert Career Tracks
+      const tracks = data.tracks || initialCareerTracks;
+      for (const t of tracks) {
+        await db.execute(
+          `INSERT OR REPLACE INTO career_tracks (id, slug, name, description, target_weekly_hours, sort_order)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [t.id, t.slug, t.name, t.description || null, t.targetWeeklyHours, t.sortOrder]
+        );
+      }
 
-    // Insert Achievements
-    for (const a of data.achievements || initialAchievements) {
-      await db.execute(
-        `INSERT OR REPLACE INTO achievements (id, type, title, organization, achieved_at, description, impact, skills_json, credential_url, evidence_state, verified_by_user, github_repo_url, included_in_resume, included_in_ai)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
-        [
-          a.id,
-          a.type,
-          a.title,
-          a.organization || null,
-          a.achievedAt || null,
-          a.description || null,
-          a.impact || null,
-          a.skillsJson || "[]",
-          a.credentialUrl || null,
-          a.evidenceState || "verified-by-user",
-          a.verifiedByUser ? 1 : 0,
-          a.githubRepoUrl || null,
-          a.includedInResume !== false ? 1 : 0,
-          a.includedInAi !== false ? 1 : 0,
-        ]
-      );
-    }
+      // 4. Insert Validation Cycles
+      const cycles = data.cycles || initialValidationCycles;
+      for (const c of cycles) {
+        await db.execute(
+          `INSERT OR REPLACE INTO validation_cycles (
+            id, track_id, category, title, stage, learn_notes, test_1_score, test_1_date,
+            review_notes, test_2_score, test_2_date, evidence_summary, evidence_url,
+            definition_of_done_json, review_date, status, confidence_level
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
+          [
+            c.id,
+            c.trackId || null,
+            c.category,
+            c.title,
+            c.stage,
+            c.learnNotes || null,
+            c.test1Score || null,
+            c.test1Date || null,
+            c.reviewNotes || null,
+            c.test2Score || null,
+            c.test2Date || null,
+            c.evidenceSummary || null,
+            c.evidenceUrl || null,
+            c.definitionOfDoneJson || "[]",
+            c.reviewDate || null,
+            c.status,
+            c.confidenceLevel,
+          ]
+        );
+      }
 
-    // Insert Learning Resources
-    for (const r of data.resources || initialLearningResources) {
-      await db.execute(
-        `INSERT OR REPLACE INTO learning_resources (id, cycle_id, category, title, url, type, estimated_minutes, completed, notes)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        [r.id, r.cycleId || null, r.category, r.title, r.url, r.type, r.estimatedMinutes, r.completed ? 1 : 0, r.notes || null]
-      );
-    }
+      // 5. Insert Milestones
+      for (const m of data.milestones || initialMilestones) {
+        await db.execute(
+          `INSERT OR REPLACE INTO roadmap_milestones (id, title, description, category, status, progress, target_date, sort_order)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [m.id, m.title, m.description || null, m.category, m.status, m.progress, m.targetDate || null, m.sortOrder]
+        );
+      }
 
-    // Insert Company Research Notes
-    for (const c of data.companyNotes || initialCompanyResearchNotes) {
-      await db.execute(
-        `INSERT OR REPLACE INTO company_research_notes (id, company, target_role, source_url, date_checked, cgpa_eligibility_notes, batch_eligibility, confidence, application_status, source_verified, notes)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-        [
-          c.id,
-          c.company,
-          c.targetRole,
-          c.sourceUrl || null,
-          c.dateChecked,
-          c.cgpaEligibilityNotes || null,
-          c.batchEligibility || null,
-          c.confidence,
-          c.applicationStatus,
-          c.sourceVerified ? 1 : 0,
-          c.notes || null,
-        ]
-      );
+      // 6. Insert Tasks
+      for (const t of data.tasks || initialTasks) {
+        await db.execute(
+          `INSERT OR REPLACE INTO career_tasks (id, milestone_id, title, description, priority, status, due_date, completed_at, is_today_focus, focus_order, rescheduled_count)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+          [
+            t.id,
+            t.milestoneId || null,
+            t.title,
+            t.description || null,
+            t.priority,
+            t.status,
+            t.dueDate || null,
+            t.completedAt || null,
+            t.isTodayFocus ? 1 : 0,
+            t.focusOrder,
+            t.rescheduledCount || 0,
+          ]
+        );
+      }
+
+      // 7. Insert Applications
+      for (const a of data.applications || []) {
+        await db.execute(
+          `INSERT OR REPLACE INTO job_applications (id, company, role, location, status, deadline, notes, website_url, contact_name, contact_email)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          [
+            a.id,
+            a.company,
+            a.role,
+            a.location || null,
+            a.status,
+            a.deadline || null,
+            a.notes || null,
+            a.websiteUrl || null,
+            a.contactName || null,
+            a.contactEmail || null,
+          ]
+        );
+      }
+
+      // 8. Insert Achievements
+      for (const a of data.achievements || initialAchievements) {
+        await db.execute(
+          `INSERT OR REPLACE INTO achievements (id, type, title, organization, achieved_at, description, impact, skills_json, credential_url, evidence_state, verified_by_user, github_repo_url, included_in_resume, included_in_ai)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+          [
+            a.id,
+            a.type,
+            a.title,
+            a.organization || null,
+            a.achievedAt || null,
+            a.description || null,
+            a.impact || null,
+            a.skillsJson || "[]",
+            a.credentialUrl || null,
+            a.evidenceState || "unverified",
+            a.verifiedByUser ? 1 : 0,
+            a.githubRepoUrl || null,
+            a.includedInResume ? 1 : 0,
+            a.includedInAi ? 1 : 0,
+          ]
+        );
+      }
+
+      // 9. Insert Assets
+      for (const as of data.assets || []) {
+        await db.execute(
+          `INSERT OR REPLACE INTO career_assets (id, achievement_id, file_name, content_type, size_bytes, relative_vault_path)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [as.id, as.achievementId || null, as.fileName, as.contentType, as.sizeBytes, as.relativeVaultPath]
+        );
+      }
+
+      // 10. Insert AI Drafts
+      for (const d of data.drafts || []) {
+        await db.execute(
+          `INSERT OR REPLACE INTO ai_drafts (id, application_id, achievement_id, kind, company, role, subject, content, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          [
+            d.id,
+            d.applicationId || null,
+            d.achievementId || null,
+            d.kind,
+            d.company,
+            d.role,
+            d.subject || null,
+            d.content,
+            d.status,
+          ]
+        );
+      }
+
+      // 11. Insert Resume Versions
+      for (const rv of data.resumeVersions || []) {
+        await db.execute(
+          `INSERT OR REPLACE INTO resume_versions (id, title, target_company, target_role, summary, content_json)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [rv.id, rv.title, rv.targetCompany || null, rv.targetRole || null, rv.summary || null, rv.contentJson]
+        );
+      }
+
+      // 12. Insert Learning Resources
+      for (const r of data.resources || initialLearningResources) {
+        await db.execute(
+          `INSERT OR REPLACE INTO learning_resources (id, cycle_id, category, title, url, type, estimated_minutes, completed, notes)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          [r.id, r.cycleId || null, r.category, r.title, r.url, r.type, r.estimatedMinutes, r.completed ? 1 : 0, r.notes || null]
+        );
+      }
+
+      // 13. Insert Company Research Notes
+      for (const c of data.companyNotes || initialCompanyResearchNotes) {
+        await db.execute(
+          `INSERT OR REPLACE INTO company_research_notes (id, company, target_role, source_url, date_checked, cgpa_eligibility_notes, batch_eligibility, confidence, application_status, source_verified, notes)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+          [
+            c.id,
+            c.company,
+            c.targetRole,
+            c.sourceUrl || null,
+            c.dateChecked,
+            c.cgpaEligibilityNotes || null,
+            c.batchEligibility || null,
+            c.confidence,
+            c.applicationStatus,
+            c.sourceVerified ? 1 : 0,
+            c.notes || null,
+          ]
+        );
+      }
+
+      // 14. Insert Weekly Outcomes
+      for (const wo of data.weeklyOutcomes || initialWeeklyOutcomes) {
+        await db.execute(
+          `INSERT OR REPLACE INTO weekly_outcomes (id, week_start, outcome_1, outcome_2, outcome_3, reviewed_at)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [wo.id, wo.weekStart, wo.outcome1, wo.outcome2 || null, wo.outcome3 || null, wo.reviewedAt || null]
+        );
+      }
+
+      // 15. Insert Weekly Reviews
+      for (const wr of data.weeklyReviews || initialWeeklyReviews) {
+        await db.execute(
+          `INSERT OR REPLACE INTO weekly_reviews (
+            id, week_start, week_end, is_exam_week, is_backlog_focus_week,
+            track_1_id, track_1_outcome, track_2_id, track_2_outcome, track_3_id, track_3_outcome,
+            hours_planned, hours_logged, adjustment_notes, reflection
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+          [
+            wr.id,
+            wr.weekStart,
+            wr.weekEnd,
+            wr.isExamWeek ? 1 : 0,
+            wr.isBacklogFocusWeek ? 1 : 0,
+            wr.track1Id || null,
+            wr.track1Outcome || null,
+            wr.track2Id || null,
+            wr.track2Outcome || null,
+            wr.track3Id || null,
+            wr.track3Outcome || null,
+            wr.hoursPlanned || 0,
+            wr.hoursLogged || 0,
+            wr.adjustmentNotes || null,
+            wr.reflection || null,
+          ]
+        );
+      }
+
+      // 16. Insert Focus Sessions
+      for (const fs of data.focusSessions || []) {
+        await db.execute(
+          `INSERT OR REPLACE INTO focus_sessions (id, task_id, duration_seconds, completed, notes)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [fs.id, fs.taskId || null, fs.durationSeconds || 600, fs.completed ? 1 : 0, fs.notes || null]
+        );
+      }
+
+      await db.execute("COMMIT;");
+    } catch (txErr) {
+      await db.execute("ROLLBACK;");
+      console.error("[CareerOS SQLite] Transaction failed during import:", txErr);
+      throw txErr;
     }
   },
 
-  // 3. Full Dashboard Data Fetch
+  // 3. Full Dashboard Data Fetch (Strict SQLite Persistence in Desktop)
   async getDashboardData(): Promise<DashboardData> {
     if (!isTauri()) {
       return loadBrowserStore();
@@ -938,7 +1139,9 @@ export const localRepository = {
 
     try {
       const db = await getSqliteDb();
-      if (!db) return loadBrowserStore();
+      if (!db) {
+        throw new SqliteRuntimeError("SQLite connection is unavailable", "Database handle returned null.");
+      }
 
       // Ensure migrations/seed happened
       await this.checkAndPerformMigration();
@@ -979,7 +1182,7 @@ export const localRepository = {
 
       // Fetch Milestones
       const milestoneRows: any[] = await db.select("SELECT * FROM roadmap_milestones ORDER BY sort_order ASC, id ASC");
-      const milestones: RoadmapMilestone[] = milestoneRows.map((r) => ({
+      const milestones: RoadmapMilestone[] = (milestoneRows || []).map((r) => ({
         id: r.id,
         title: r.title,
         description: r.description,
@@ -994,7 +1197,7 @@ export const localRepository = {
 
       // Fetch Tasks
       const taskRows: any[] = await db.select("SELECT * FROM career_tasks ORDER BY focus_order ASC, id DESC");
-      const tasks: CareerTask[] = taskRows.map((r) => ({
+      const tasks: CareerTask[] = (taskRows || []).map((r) => ({
         id: r.id,
         milestoneId: r.milestone_id,
         title: r.title,
@@ -1012,7 +1215,7 @@ export const localRepository = {
 
       // Fetch Applications
       const appRows: any[] = await db.select("SELECT * FROM job_applications ORDER BY id DESC");
-      const applications: JobApplication[] = appRows.map((r) => ({
+      const applications: JobApplication[] = (appRows || []).map((r) => ({
         id: r.id,
         company: r.company,
         role: r.role,
@@ -1029,7 +1232,7 @@ export const localRepository = {
 
       // Fetch Achievements
       const achRows: any[] = await db.select("SELECT * FROM achievements ORDER BY id ASC");
-      const achievements: Achievement[] = achRows.map((r) => ({
+      const achievements: Achievement[] = (achRows || []).map((r) => ({
         id: r.id,
         type: r.type,
         title: r.title,
@@ -1039,7 +1242,7 @@ export const localRepository = {
         impact: r.impact,
         skillsJson: r.skills_json,
         credentialUrl: r.credential_url,
-        evidenceState: r.evidence_state || "verified-by-user",
+        evidenceState: r.evidence_state || "unverified",
         verifiedByUser: Boolean(r.verified_by_user),
         githubRepoUrl: r.github_repo_url,
         includedInResume: r.included_in_resume !== 0,
@@ -1050,7 +1253,7 @@ export const localRepository = {
 
       // Fetch Assets
       const assetRows: any[] = await db.select("SELECT * FROM career_assets ORDER BY id DESC");
-      const assets: CareerAsset[] = assetRows.map((r) => ({
+      const assets: CareerAsset[] = (assetRows || []).map((r) => ({
         id: r.id,
         achievementId: r.achievement_id,
         fileName: r.file_name,
@@ -1062,7 +1265,7 @@ export const localRepository = {
 
       // Fetch Drafts
       const draftRows: any[] = await db.select("SELECT * FROM ai_drafts ORDER BY id DESC");
-      const drafts: AiDraft[] = draftRows.map((r) => ({
+      const drafts: any[] = (draftRows || []).map((r) => ({
         id: r.id,
         applicationId: r.application_id,
         achievementId: r.achievement_id,
@@ -1078,7 +1281,7 @@ export const localRepository = {
 
       // Fetch Resume Versions
       const resumeRows: any[] = await db.select("SELECT * FROM resume_versions ORDER BY id DESC");
-      const resumeVersions: ResumeVersion[] = resumeRows.map((r) => ({
+      const resumeVersions: any[] = (resumeRows || []).map((r) => ({
         id: r.id,
         title: r.title,
         targetCompany: r.target_company,
@@ -1092,7 +1295,7 @@ export const localRepository = {
       // Fetch Settings
       const settingRows: any[] = await db.select("SELECT * FROM app_settings");
       const settingsMap: Record<string, string> = {};
-      settingRows.forEach((r) => {
+      (settingRows || []).forEach((r: any) => {
         settingsMap[r.key] = r.value;
       });
 
@@ -1103,8 +1306,8 @@ export const localRepository = {
         theme: (settingsMap.theme as any) || "light",
         weeklyHours: Number(settingsMap.weeklyHours) || 18,
         officialCgpa: settingsMap.officialCgpa || "",
-        onboardingCompleted: settingsMap.onboardingCompleted !== "false",
-        personalizeCompleted: settingsMap.personalizeCompleted !== "false",
+        onboardingCompleted: settingsMap.onboardingCompleted === "true",
+        personalizeCompleted: settingsMap.personalizeCompleted === "true",
         learningPreference: settingsMap.learningPreference || "Short English video tutorials and build-first learning",
         targetRoles: settingsMap.targetRoles ? JSON.parse(settingsMap.targetRoles) : initialSettings.targetRoles,
         canonicalDbPath: paths.dbPath,
@@ -1113,7 +1316,7 @@ export const localRepository = {
 
       // Fetch Career Tracks
       const trackRows: any[] = await db.select("SELECT * FROM career_tracks ORDER BY sort_order ASC, id ASC");
-      const tracks: CareerTrack[] = trackRows.map((r) => ({
+      const tracks: CareerTrack[] = (trackRows || []).map((r) => ({
         id: r.id,
         slug: r.slug,
         name: r.name,
@@ -1126,7 +1329,7 @@ export const localRepository = {
 
       // Fetch Validation Cycles
       const cycleRows: any[] = await db.select("SELECT * FROM validation_cycles ORDER BY id ASC");
-      const cycles: ValidationCycle[] = cycleRows.map((r) => ({
+      const cycles: ValidationCycle[] = (cycleRows || []).map((r) => ({
         id: r.id,
         trackId: r.track_id,
         category: r.category,
@@ -1150,7 +1353,7 @@ export const localRepository = {
 
       // Fetch Learning Resources
       const resRows: any[] = await db.select("SELECT * FROM learning_resources ORDER BY id ASC");
-      const resources: LearningResource[] = resRows.map((r) => ({
+      const resources: LearningResource[] = (resRows || []).map((r) => ({
         id: r.id,
         cycleId: r.cycle_id,
         category: r.category,
@@ -1165,7 +1368,7 @@ export const localRepository = {
 
       // Fetch Company Research Notes
       const companyRows: any[] = await db.select("SELECT * FROM company_research_notes ORDER BY id DESC");
-      const companyNotes: CompanyResearchNote[] = companyRows.map((r) => ({
+      const companyNotes: CompanyResearchNote[] = (companyRows || []).map((r) => ({
         id: r.id,
         company: r.company,
         targetRole: r.target_role,
@@ -1183,7 +1386,7 @@ export const localRepository = {
 
       // Fetch Weekly Outcomes
       const weeklyRows: any[] = await db.select("SELECT * FROM weekly_outcomes ORDER BY id DESC");
-      const weeklyOutcomes: WeeklyOutcome[] = weeklyRows.map((r) => ({
+      const weeklyOutcomes: WeeklyOutcome[] = (weeklyRows || []).map((r) => ({
         id: r.id,
         weekStart: r.week_start,
         outcome1: r.outcome_1,
@@ -1195,7 +1398,7 @@ export const localRepository = {
 
       // Fetch Weekly Reviews
       const reviewRows: any[] = await db.select("SELECT * FROM weekly_reviews ORDER BY id DESC");
-      const weeklyReviews: WeeklyReview[] = reviewRows.map((r) => ({
+      const weeklyReviews: WeeklyReview[] = (reviewRows || []).map((r) => ({
         id: r.id,
         weekStart: r.week_start,
         weekEnd: r.week_end,
@@ -1217,7 +1420,7 @@ export const localRepository = {
 
       // Fetch Focus Sessions
       const focusRows: any[] = await db.select("SELECT * FROM focus_sessions ORDER BY id DESC LIMIT 50");
-      const focusSessions: FocusSession[] = focusRows.map((r) => ({
+      const focusSessions: FocusSession[] = (focusRows || []).map((r) => ({
         id: r.id,
         taskId: r.task_id,
         durationSeconds: r.duration_seconds,
@@ -1244,9 +1447,12 @@ export const localRepository = {
         companyNotes: companyNotes.length ? companyNotes : initialCompanyResearchNotes,
         weeklyReviews: weeklyReviews.length ? weeklyReviews : initialWeeklyReviews,
       };
-    } catch (err) {
-      console.error("[CareerOS SQLite] Query error, falling back to memory store:", err);
-      return loadBrowserStore();
+    } catch (err: any) {
+      console.error("[CareerOS SQLite Error]:", err);
+      throw new SqliteRuntimeError(
+        "Database read error: Local SQLite store could not be queried.",
+        err?.message || String(err)
+      );
     }
   },
 
@@ -1292,23 +1498,23 @@ export const localRepository = {
         updated.weekdayHours || 4.0,
         updated.weekendHours || 4.0,
         updated.learningStyle || "Short English videos and build-first practice",
-        updated.evidenceStatus || "verified-by-user",
-        updated.verifiedItemsJson || null,
+        updated.evidenceStatus || "unverified",
+        updated.verifiedItemsJson || "[]",
       ]
     );
 
     return updated;
   },
 
-  // 5. Tasks Operations (With Calm Focus Rules)
+  // 5. Tasks Operations
   async getTasks(): Promise<CareerTask[]> {
     return (await this.getDashboardData()).tasks;
   },
 
   async createTask(task: Omit<CareerTask, "id">): Promise<CareerTask> {
+    const id = Date.now();
     if (!isTauri()) {
       const store = loadBrowserStore();
-      const id = Date.now();
       const newTask: CareerTask = {
         ...task,
         id,
@@ -1324,7 +1530,6 @@ export const localRepository = {
     }
 
     const db = await getSqliteDb();
-    const id = Date.now();
     await db.execute(
       `INSERT INTO career_tasks (id, milestone_id, title, description, priority, status, due_date, is_today_focus, focus_order, rescheduled_count)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 0)`,
@@ -1433,7 +1638,6 @@ export const localRepository = {
     const current = tasks.find((t) => t.id === id);
     if (!current) throw new Error("Task not found");
 
-    // Gentle rollover: remove from today focus, push due date by 1 day, increment gentle reschedule count
     const nextDue = new Date(Date.now() + 86400000).toISOString();
     return this.updateTask(id, {
       isTodayFocus: false,
@@ -1443,7 +1647,7 @@ export const localRepository = {
     });
   },
 
-  // 6. Validation Cycles Operations (Career Plan Engine)
+  // 6. Validation Cycles Operations
   async getValidationCycles(): Promise<ValidationCycle[]> {
     return (await this.getDashboardData()).cycles || [];
   },
@@ -1648,7 +1852,7 @@ export const localRepository = {
     await db.execute("DELETE FROM company_research_notes WHERE id = $1", [id]);
   },
 
-  // 8. Weekly Review Operations (With Exam/Backlog Load Throttling)
+  // 8. Weekly Review Operations
   async getWeeklyReviews(): Promise<WeeklyReview[]> {
     return (await this.getDashboardData()).weeklyReviews || [];
   },
@@ -1766,10 +1970,10 @@ export const localRepository = {
     const newAch: Achievement = {
       ...achievement,
       id,
-      evidenceState: achievement.evidenceState || "verified-by-user",
-      verifiedByUser: achievement.verifiedByUser ?? true,
-      includedInResume: achievement.includedInResume ?? true,
-      includedInAi: achievement.includedInAi ?? true,
+      evidenceState: achievement.evidenceState || "unverified",
+      verifiedByUser: achievement.verifiedByUser ?? false,
+      includedInResume: achievement.includedInResume ?? false,
+      includedInAi: achievement.includedInAi ?? false,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -1804,12 +2008,13 @@ export const localRepository = {
         newAch.includedInAi ? 1 : 0,
       ]
     );
+
     return newAch;
   },
 
   async updateAchievement(id: number, values: Partial<Achievement>): Promise<Achievement> {
-    const items = await this.getAchievements();
-    const existing = items.find((a) => a.id === id);
+    const achievements = await this.getAchievements();
+    const existing = achievements.find((a) => a.id === id);
     if (!existing) throw new Error("Achievement not found");
     const updated: Achievement = { ...existing, ...values, updatedAt: new Date().toISOString() };
 
@@ -1837,7 +2042,7 @@ export const localRepository = {
         updated.impact || null,
         updated.skillsJson || "[]",
         updated.credentialUrl || null,
-        updated.evidenceState || "verified-by-user",
+        updated.evidenceState || "unverified",
         updated.verifiedByUser ? 1 : 0,
         updated.githubRepoUrl || null,
         updated.includedInResume ? 1 : 0,
@@ -1845,6 +2050,7 @@ export const localRepository = {
         id,
       ]
     );
+
     return updated;
   },
 
@@ -1859,106 +2065,21 @@ export const localRepository = {
     await db.execute("DELETE FROM achievements WHERE id = $1", [id]);
   },
 
-  // 11. Hardened Vault Attachments (Bytes Out of SQLite)
-  async saveVaultFile(
-    fileName: string,
-    contentType: string,
-    dataBase64: string,
-    achievementId?: number | null
-  ): Promise<CareerAsset> {
-    // Front-end validation before IPC
-    const maxBytes = 8 * 1024 * 1024;
-    const estimatedBytes = Math.round((dataBase64.length * 3) / 4);
-    if (estimatedBytes > maxBytes) {
-      throw new Error(`File size (~${(estimatedBytes / 1024 / 1024).toFixed(1)} MB) exceeds 8 MB limit.`);
-    }
-
-    let relativeVaultPath = `vault/${Date.now()}_${fileName}`;
-
-    if (isTauri()) {
-      try {
-        const { invoke } = await import("@tauri-apps/api/core");
-        relativeVaultPath = await invoke<string>("save_vault_file", {
-          fileName,
-          contentType,
-          dataBase64,
-        });
-      } catch (err: any) {
-        throw new Error(`Vault save failed: ${err?.message || String(err)}`);
-      }
-    }
-
-    const id = Date.now();
-    const newAsset: CareerAsset = {
-      id,
-      achievementId: achievementId || null,
-      fileName,
-      contentType,
-      sizeBytes: estimatedBytes,
-      relativeVaultPath,
-      createdAt: new Date().toISOString(),
-    };
-
-    if (!isTauri()) {
-      const store = loadBrowserStore();
-      store.assets.push(newAsset);
-      saveBrowserStore(store);
-      return newAsset;
-    }
-
-    const db = await getSqliteDb();
-    await db.execute(
-      `INSERT INTO career_assets (id, achievement_id, file_name, content_type, size_bytes, relative_vault_path)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [id, achievementId || null, fileName, contentType, estimatedBytes, relativeVaultPath]
-    );
-
-    return newAsset;
-  },
-
-  async readVaultFile(relativePath: string): Promise<string> {
-    if (isTauri()) {
-      const { invoke } = await import("@tauri-apps/api/core");
-      return invoke<string>("read_vault_file", { relativePath });
-    }
-    return "";
-  },
-
-  async deleteAsset(id: number, relativePath?: string): Promise<void> {
-    if (relativePath && isTauri()) {
-      try {
-        const { invoke } = await import("@tauri-apps/api/core");
-        await invoke("delete_vault_file", { relativePath });
-      } catch (err) {
-        console.warn("[CareerOS] Could not delete disk vault file:", err);
-      }
-    }
-
-    if (!isTauri()) {
-      const store = loadBrowserStore();
-      store.assets = store.assets.filter((a) => a.id !== id);
-      saveBrowserStore(store);
-      return;
-    }
-
-    const db = await getSqliteDb();
-    await db.execute("DELETE FROM career_assets WHERE id = $1", [id]);
-  },
-
-  // 12. Applications, Drafts, Resumes, Settings, Focus Sessions
+  // 11. Applications Pipeline CRUD
   async getApplications(): Promise<JobApplication[]> {
     return (await this.getDashboardData()).applications;
   },
 
   async createApplication(app: Omit<JobApplication, "id">): Promise<JobApplication> {
     const id = Date.now();
-    const newApp: JobApplication = { ...app, id, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    const newApp = { ...app, id, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
     if (!isTauri()) {
       const store = loadBrowserStore();
-      store.applications.push(newApp);
+      store.applications.unshift(newApp);
       saveBrowserStore(store);
       return newApp;
     }
+
     const db = await getSqliteDb();
     await db.execute(
       `INSERT INTO job_applications (id, company, role, location, status, deadline, notes, website_url, contact_name, contact_email)
@@ -1980,6 +2101,7 @@ export const localRepository = {
       saveBrowserStore(store);
       return updated;
     }
+
     const db = await getSqliteDb();
     await db.execute(
       `UPDATE job_applications SET company = $1, role = $2, location = $3, status = $4, deadline = $5, notes = $6, website_url = $7, contact_name = $8, contact_email = $9, updated_at = datetime('now')
@@ -2000,9 +2122,86 @@ export const localRepository = {
     await db.execute("DELETE FROM job_applications WHERE id = $1", [id]);
   },
 
-  async createDraft(draft: Omit<AiDraft, "id">): Promise<AiDraft> {
+  // 12. Local Document Vault Operations
+  async saveVaultFile(
+    fileName: string,
+    contentType: string,
+    dataBase64: string,
+    achievementId?: number
+  ): Promise<CareerAsset> {
+    // Per-file 8 MB size validation
+    const approxBytes = Math.round((dataBase64.length * 3) / 4);
+    if (approxBytes > 8 * 1024 * 1024) {
+      throw new Error(`File "${fileName}" exceeds 8 MB limit.`);
+    }
+
+    let relativeVaultPath = `vault/${Date.now()}_${fileName.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+
+    if (isTauri()) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      relativeVaultPath = await invoke<string>("save_vault_file", {
+        fileName,
+        contentType,
+        dataBase64,
+      });
+    }
+
+    const assetId = Date.now();
+    const newAsset: CareerAsset = {
+      id: assetId,
+      achievementId: achievementId || null,
+      fileName,
+      contentType,
+      sizeBytes: approxBytes,
+      relativeVaultPath,
+      createdAt: new Date().toISOString(),
+    };
+
+    if (!isTauri()) {
+      const store = loadBrowserStore();
+      store.assets.unshift(newAsset);
+      saveBrowserStore(store);
+      return newAsset;
+    }
+
+    const db = await getSqliteDb();
+    await db.execute(
+      `INSERT INTO career_assets (id, achievement_id, file_name, content_type, size_bytes, relative_vault_path)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [assetId, achievementId || null, fileName, contentType, approxBytes, relativeVaultPath]
+    );
+
+    return newAsset;
+  },
+
+  async readVaultFile(relativePath: string): Promise<string> {
+    if (isTauri()) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      return await invoke<string>("read_vault_file", { relativePath });
+    }
+    return "";
+  },
+
+  async deleteVaultFile(assetId: number, relativePath: string): Promise<void> {
+    if (isTauri()) {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        await invoke("delete_vault_file", { relativePath });
+      } catch (err) {
+        console.warn("[CareerOS] Failed to delete file on disk:", err);
+      }
+      const db = await getSqliteDb();
+      await db.execute("DELETE FROM career_assets WHERE id = $1", [assetId]);
+    } else {
+      const store = loadBrowserStore();
+      store.assets = store.assets.filter((a) => a.id !== assetId);
+      saveBrowserStore(store);
+    }
+  },
+
+  async createDraft(draft: any): Promise<any> {
     const id = Date.now();
-    const newDraft: AiDraft = { ...draft, id, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    const newDraft = { ...draft, id, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
     if (!isTauri()) {
       const store = loadBrowserStore();
       store.drafts.unshift(newDraft);
@@ -2018,30 +2217,23 @@ export const localRepository = {
     return newDraft;
   },
 
-  async updateDraft(id: number, values: Partial<AiDraft>): Promise<AiDraft> {
-    const drafts = (await this.getDashboardData()).drafts;
-    const existing = drafts.find((d) => d.id === id);
-    if (!existing) throw new Error("Draft not found");
-    const updated = { ...existing, ...values, updatedAt: new Date().toISOString() };
-
+  async updateDraft(id: number, values: any): Promise<any> {
     if (!isTauri()) {
       const store = loadBrowserStore();
-      store.drafts = store.drafts.map((d) => (d.id === id ? updated : d));
+      store.drafts = store.drafts.map((d) => (d.id === id ? { ...d, ...values, updatedAt: new Date().toISOString() } : d));
       saveBrowserStore(store);
-      return updated;
+      return;
     }
     const db = await getSqliteDb();
     await db.execute(
-      `UPDATE ai_drafts SET company = $1, role = $2, subject = $3, content = $4, status = $5, updated_at = datetime('now')
-       WHERE id = $6`,
-      [updated.company, updated.role, updated.subject || null, updated.content, updated.status, id]
+      `UPDATE ai_drafts SET subject = $1, content = $2, status = $3, updated_at = datetime('now') WHERE id = $4`,
+      [values.subject || null, values.content, values.status, id]
     );
-    return updated;
   },
 
-  async saveResumeVersion(version: Omit<ResumeVersion, "id">): Promise<ResumeVersion> {
+  async saveResumeVersion(version: any): Promise<any> {
     const id = Date.now();
-    const newVer: ResumeVersion = { ...version, id, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    const newVer = { ...version, id, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
     if (!isTauri()) {
       const store = loadBrowserStore();
       store.resumeVersions.unshift(newVer);
@@ -2120,7 +2312,11 @@ export const localRepository = {
     if (isTauri()) {
       try {
         const { invoke } = await import("@tauri-apps/api/core");
-        attachments = await invoke<VaultAttachmentPayload[]>("export_vault_attachments");
+        // Only export files currently referenced by career_assets
+        const referencedFiles = (data.assets || []).map((a) => a.relativeVaultPath);
+        attachments = await invoke<VaultAttachmentPayload[]>("export_vault_attachments", {
+          allowedFiles: referencedFiles.length > 0 ? referencedFiles : null,
+        });
       } catch (err) {
         console.warn("[CareerOS] Failed to export vault attachments:", err);
       }
@@ -2151,7 +2347,7 @@ export const localRepository = {
   async importBackupArchive(
     archive: BackupArchive,
     overwriteConfirmed = false
-  ): Promise<{ success: boolean; requiresConfirmation?: boolean; message: string }> {
+  ): Promise<{ success: boolean; requiresConfirmation?: boolean; message: string; restoreResult?: RestoreVaultResult }> {
     if (!archive || !archive.data) {
       throw new Error("Invalid backup archive format.");
     }
@@ -2166,25 +2362,35 @@ export const localRepository = {
       };
     }
 
+    let restoreResult: RestoreVaultResult | undefined;
+
     if (isTauri()) {
       const db = await getSqliteDb();
       if (db) {
-        // Clear existing tables and re-import
-        await db.execute("DELETE FROM career_profile");
-        await db.execute("DELETE FROM roadmap_milestones");
-        await db.execute("DELETE FROM career_tasks");
-        await db.execute("DELETE FROM job_applications");
-        await db.execute("DELETE FROM achievements");
-        await db.execute("DELETE FROM career_assets");
-        await db.execute("DELETE FROM ai_drafts");
-        await db.execute("DELETE FROM resume_versions");
-        await db.execute("DELETE FROM weekly_outcomes");
-        await db.execute("DELETE FROM focus_sessions");
-        await db.execute("DELETE FROM career_tracks");
-        await db.execute("DELETE FROM validation_cycles");
-        await db.execute("DELETE FROM learning_resources");
-        await db.execute("DELETE FROM company_research_notes");
-        await db.execute("DELETE FROM weekly_reviews");
+        // Clear existing tables in a transaction and re-import
+        await db.execute("BEGIN TRANSACTION;");
+        try {
+          await db.execute("DELETE FROM career_profile;");
+          await db.execute("DELETE FROM roadmap_milestones;");
+          await db.execute("DELETE FROM career_tasks;");
+          await db.execute("DELETE FROM job_applications;");
+          await db.execute("DELETE FROM achievements;");
+          await db.execute("DELETE FROM career_assets;");
+          await db.execute("DELETE FROM ai_drafts;");
+          await db.execute("DELETE FROM resume_versions;");
+          await db.execute("DELETE FROM weekly_outcomes;");
+          await db.execute("DELETE FROM focus_sessions;");
+          await db.execute("DELETE FROM career_tracks;");
+          await db.execute("DELETE FROM validation_cycles;");
+          await db.execute("DELETE FROM learning_resources;");
+          await db.execute("DELETE FROM company_research_notes;");
+          await db.execute("DELETE FROM weekly_reviews;");
+          await db.execute("DELETE FROM app_settings;");
+          await db.execute("COMMIT;");
+        } catch (clearErr) {
+          await db.execute("ROLLBACK;");
+          throw clearErr;
+        }
 
         await this.importDashboardDataToSqlite(archive.data, db);
 
@@ -2192,7 +2398,9 @@ export const localRepository = {
         if (archive.attachments && archive.attachments.length > 0) {
           try {
             const { invoke } = await import("@tauri-apps/api/core");
-            await invoke("restore_vault_attachments", { attachments: archive.attachments });
+            restoreResult = await invoke<RestoreVaultResult>("restore_vault_attachments", {
+              attachments: archive.attachments,
+            });
           } catch (err) {
             console.warn("[CareerOS] Failed to restore attachments on disk:", err);
           }
@@ -2202,9 +2410,14 @@ export const localRepository = {
       saveBrowserStore(archive.data);
     }
 
+    const summaryMsg = restoreResult
+      ? `Restored ${restoreResult.restoredCount} attachment(s) (${restoreResult.skippedCount} skipped).`
+      : "";
+
     return {
       success: true,
-      message: `Successfully restored ${archive.backupType === "full" ? "full backup with vault attachments" : "data-only backup"}.`,
+      message: `Successfully restored ${archive.backupType === "full" ? "full backup with vault attachments" : "data-only backup"}. ${summaryMsg}`,
+      restoreResult,
     };
   },
 
@@ -2212,21 +2425,29 @@ export const localRepository = {
     if (isTauri()) {
       const db = await getSqliteDb();
       if (db) {
-        await db.execute("DELETE FROM career_profile");
-        await db.execute("DELETE FROM roadmap_milestones");
-        await db.execute("DELETE FROM career_tasks");
-        await db.execute("DELETE FROM job_applications");
-        await db.execute("DELETE FROM achievements");
-        await db.execute("DELETE FROM career_assets");
-        await db.execute("DELETE FROM ai_drafts");
-        await db.execute("DELETE FROM resume_versions");
-        await db.execute("DELETE FROM weekly_outcomes");
-        await db.execute("DELETE FROM focus_sessions");
-        await db.execute("DELETE FROM career_tracks");
-        await db.execute("DELETE FROM validation_cycles");
-        await db.execute("DELETE FROM learning_resources");
-        await db.execute("DELETE FROM company_research_notes");
-        await db.execute("DELETE FROM weekly_reviews");
+        await db.execute("BEGIN TRANSACTION;");
+        try {
+          await db.execute("DELETE FROM career_profile;");
+          await db.execute("DELETE FROM roadmap_milestones;");
+          await db.execute("DELETE FROM career_tasks;");
+          await db.execute("DELETE FROM job_applications;");
+          await db.execute("DELETE FROM achievements;");
+          await db.execute("DELETE FROM career_assets;");
+          await db.execute("DELETE FROM ai_drafts;");
+          await db.execute("DELETE FROM resume_versions;");
+          await db.execute("DELETE FROM weekly_outcomes;");
+          await db.execute("DELETE FROM focus_sessions;");
+          await db.execute("DELETE FROM career_tracks;");
+          await db.execute("DELETE FROM validation_cycles;");
+          await db.execute("DELETE FROM learning_resources;");
+          await db.execute("DELETE FROM company_research_notes;");
+          await db.execute("DELETE FROM weekly_reviews;");
+          await db.execute("DELETE FROM app_settings;");
+          await db.execute("COMMIT;");
+        } catch (err) {
+          await db.execute("ROLLBACK;");
+          throw err;
+        }
         await this.importDashboardDataToSqlite(initialStore, db);
       }
     } else {

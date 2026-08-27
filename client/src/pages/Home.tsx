@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import OnboardingModal from "@/components/OnboardingModal";
 import CareerPlan from "./CareerPlan";
+import DatabaseErrorScreen from "@/components/DatabaseErrorScreen";
 import {
   checkOllamaAvailability,
   generateDeterministicDraft,
@@ -20,6 +21,7 @@ import {
   CareerAsset,
   CareerTask,
   DashboardData,
+  DbVerificationResult,
   DraftKind,
   EvidenceState,
   JobApplication,
@@ -82,6 +84,7 @@ export default function Home() {
   const [location, setLocation] = useLocation();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [dbError, setDbError] = useState<any>(null);
 
   const [month, setMonth] = useState(new Date());
   const [draftTarget, setDraftTarget] = useState<{
@@ -107,9 +110,14 @@ export default function Home() {
     try {
       const storeData = await localRepository.getDashboardData();
       setData(storeData);
-    } catch (err) {
+      setDbError(null);
+      if (!storeData.settings.onboardingCompleted) {
+        setOnboardingOpen(true);
+      }
+    } catch (err: any) {
       console.error("Failed to load dashboard data:", err);
-      toast.error("Could not load local career data.");
+      setDbError(err);
+      toast.error("Could not load local career database.");
     } finally {
       setLoading(false);
     }
@@ -118,6 +126,16 @@ export default function Home() {
   useEffect(() => {
     refreshData();
   }, [refreshData]);
+
+  if (dbError) {
+    return (
+      <DatabaseErrorScreen
+        error={dbError}
+        diagnostics={dbError.diagnostics || dbError.stack}
+        onRetry={refreshData}
+      />
+    );
+  }
 
   if (loading || !data) return <LoadingView />;
 
@@ -1559,13 +1577,35 @@ function SettingsView({
   const [appPaths, setAppPaths] = useState({ dataDir: "", dbPath: "", vaultPath: "" });
   const [migrationStatus, setMigrationStatus] = useState<string | null>(null);
 
+  // Database verification
+  const [dbVerification, setDbVerification] = useState<DbVerificationResult | null>(null);
+  const [verifyingDb, setVerifyingDb] = useState(false);
+
   // Restore confirmation modal
   const [restoreModalOpen, setRestoreModalOpen] = useState(false);
   const [pendingArchive, setPendingArchive] = useState<any>(null);
+  const [restoreSummary, setRestoreSummary] = useState<any>(null);
 
   useEffect(() => {
     localRepository.getAppPaths().then(setAppPaths);
   }, []);
+
+  const handleVerifyDatabase = async () => {
+    setVerifyingDb(true);
+    try {
+      const res = await localRepository.verifyDatabasePath();
+      setDbVerification(res);
+      if (res.exists) {
+        toast.success(`Verified SQLite database (${(res.sizeBytes / 1024).toFixed(1)} KB)`);
+      } else {
+        toast.info(res.message);
+      }
+    } catch (err: any) {
+      toast.error("Database verification failed: " + err.message);
+    } finally {
+      setVerifyingDb(false);
+    }
+  };
 
   const handleSaveAiSettings = async () => {
     await localRepository.updateSettings({
@@ -1633,6 +1673,9 @@ function SettingsView({
     try {
       const res = await localRepository.importBackupArchive(pendingArchive, true);
       toast.success(res.message);
+      if (res.restoreResult) {
+        setRestoreSummary(res.restoreResult);
+      }
       setRestoreModalOpen(false);
       setPendingArchive(null);
       refresh();
@@ -1687,6 +1730,30 @@ function SettingsView({
           </div>
 
           <div className="pt-2 border-t border-slate-100 flex flex-col gap-2.5">
+            <Button
+              onClick={handleVerifyDatabase}
+              disabled={verifyingDb}
+              variant="outline"
+              className="justify-start gap-2 text-xs"
+            >
+              {verifyingDb ? <Loader2 size={15} className="animate-spin" /> : <ShieldCheck size={15} />}
+              Verify Physical SQLite File & Size
+            </Button>
+
+            {dbVerification && (
+              <div className="p-2.5 bg-[#faf8f4] border border-[#ece4d8] rounded-xl text-[11px] text-[#556176] space-y-1">
+                <div className="flex items-center gap-1.5 font-semibold text-[#15263f]">
+                  <CheckCircle2 size={13} className={dbVerification.exists ? "text-emerald-600" : "text-amber-600"} />
+                  {dbVerification.message}
+                </div>
+                {dbVerification.exists && (
+                  <div className="text-slate-500 font-mono">
+                    Size: {(dbVerification.sizeBytes / 1024).toFixed(2)} KB · Writable: {String(dbVerification.isWritable)}
+                  </div>
+                )}
+              </div>
+            )}
+
             <Button onClick={handleOpenVault} variant="outline" className="justify-start gap-2 text-xs">
               <FolderOpen size={15} /> Open Local Vault Folder
             </Button>
@@ -1724,6 +1791,17 @@ function SettingsView({
             </div>
             {migrationStatus && <small className="text-[11px] text-slate-500 block mt-1">{migrationStatus}</small>}
           </div>
+
+          {restoreSummary && (
+            <div className="mt-3 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 space-y-1">
+              <b>Restore Summary:</b> Restored {restoreSummary.restoredCount} attachment(s), skipped {restoreSummary.skippedCount}.
+              {restoreSummary.details?.map((d: any, idx: number) => (
+                <div key={idx} className="text-[10px] text-slate-600 font-mono">
+                  • {d.fileName}: {d.status} {d.reason ? `(${d.reason})` : ""}
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
         <section className="settings-card">

@@ -347,6 +347,26 @@ export interface VaultAttachmentPayload {
   dataBase64: string;
 }
 
+export interface RestoreDetail {
+  fileName: string;
+  status: "restored" | "skipped";
+  reason?: string | null;
+}
+
+export interface RestoreVaultResult {
+  restoredCount: number;
+  skippedCount: number;
+  details: RestoreDetail[];
+}
+
+export interface DbVerificationResult {
+  reportedPath: string;
+  exists: boolean;
+  sizeBytes: number;
+  isWritable: boolean;
+  message: string;
+}
+
 export interface BackupArchive {
   version: number;
   backupType?: "full" | "data_only";
@@ -355,3 +375,4 @@ export interface BackupArchive {
   data: DashboardData;
   attachments?: VaultAttachmentPayload[];
 }
+
